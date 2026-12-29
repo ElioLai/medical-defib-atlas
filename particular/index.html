@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
+    />
+    <title>防除颤试验 · 专标演练 | Defib Atlas</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="../icons/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="../icons/defib.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../icons/defib-180.png" />
+    <link rel="manifest" href="../site.webmanifest" />
+    <link rel="stylesheet" href="preview.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap topline">
+        <a href="#227" class="brand" aria-label="回到心电监护"
+          ><img class="appLogo" alt="" width="40" height="40" src="../icons/defib.svg" />Defib Atlas</a
+        >
+        <span class="product">防除颤试验培训</span><span class="local">专标演练</span>
+        <nav aria-label="工具">
+          <button data-action="records" id="records">记录练习</button
+          ><button data-action="cases" id="quiz">随堂练习</button
+          ><button data-action="sources" id="versions">版本与依据</button
+          ><a class="back" href="../index.html">通标台架 <span>↗</span></a>
+        </nav>
+      </div>
+    </header>
+    <div class="subject-bar"><nav class="wrap" id="subjects" aria-label="选择设备"></nav></div>
+    <main class="wrap" id="course">
+      <section class="title-row" id="heading"></section>
+      <section id="lab" class="layout">
+        <article class="panel demo" aria-label="互动演示">
+          <div class="stage" id="stage">
+            <div id="webgl" role="img" aria-label="可拖动的三维教学模型"></div>
+            <div id="logic" hidden></div>
+            <div class="overlay">
+              <div id="fig"></div>
+              <div class="switch" id="views">
+                <button data-view="3d">三维</button><button data-view="logic">接线逻辑</button>
+              </div>
+            </div>
+            <div class="stage-foot" id="stagefoot">
+              <span id="drag"></span><button data-action="camera" title="复位视角" aria-label="复位视角"></button>
+            </div>
+          </div>
+          <div class="transport">
+            <button class="play" data-action="play" aria-label="播放"></button>
+            <div class="track">
+              <div id="stepLabels"></div>
+              <input type="range" id="seek" aria-label="步骤进度" min="0" max="1000" value="0" step="1" />
+            </div>
+            <button class="next" data-action="next" aria-label="下一步" title="下一步"></button>
+            <button class="repeat" data-action="resetplay" aria-label="回到起点" title="回到起点"></button>
+          </div>
+          <div id="caption" class="caption"></div>
+        </article>
+        <aside id="controls" class="panel inspector" aria-label="修改模拟记录"></aside>
+      </section>
+      <section id="decisions" hidden></section>
+      <section id="below"></section>
+      <footer>
+        <span>仅供培训。动画分段缩时，读数为模拟值。实测按受控标准、试验方案及高压安全规程执行。</span
+        ><button data-action="credits">关于与许可</button>
+      </footer>
+    </main>
+    <dialog id="sheet" aria-labelledby="dialog-title">
+      <div class="sheet-head">
+        <h2 id="dialog-title"></h2>
+        <button data-action="close" aria-label="关闭">×</button>
+      </div>
+      <div id="detail"></div>
+    </dialog>
+    <template id="credits"
+      ><p>
+        专标演练复用了 Defib Atlas、Medical EMC Atlas 与 Three.js
+        的台架资产。公开页面仅提供条款索引、原创示意和模拟记录。标准及其图表版权归相应权利人所有。练习数据只保留在当前页面。
+      </p>
+      <p>
+        <a href="../LICENSE">项目许可</a> · <a href="../vendor/emc-atlas.LICENSE.txt">EMC Atlas</a> ·
+        <a href="../vendor/three.LICENSE.txt">Three.js</a> · <a href="../Alarm-Atlas.LICENSE.txt">Alarm Atlas</a>
+      </p></template
+    >
+    <script src="../vendor/three.min.js"></script>
+    <script src="../vendor/emc-atlas.js"></script>
+    <script src="../kit.js"></script>
+    <script src="sources.js"></script>
+    <script src="rules.js"></script>
+    <script src="bench.js"></script>
+    <script src="diagram.js"></script>
+    <script src="learn.js"></script>
+    <script src="records.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

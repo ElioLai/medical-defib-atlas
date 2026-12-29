@@ -831,7 +831,6 @@ function mountLab() {
       box.append(a)
     })
   }
-  alarmIndex(localDocs.alarmPdf, 'alarmRefs', 'IEC 60601-1-8 · 2006+A1:2012', [17, 19, 26, 30, 33])
   alarmIndex(localDocs.alarmCN, 'alarmCN', '中文对读 · YY 9706.108-2021', [10, 11, 16, 20, 22])
   restart()
   logRows()

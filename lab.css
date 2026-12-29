@@ -1024,3 +1024,12 @@ dialog img {
     display: block;
   }
 }
+/* Keep the original lab and the particular-standard exercises one click apart. */
+header .appLogo{width:40px;height:40px}
+header nav a{display:inline-flex;align-items:center;border-radius:24px;padding:8px 15px;font-size:15px;white-space:nowrap;color:#146d68;text-decoration:none;font-weight:600}
+header nav a.partLink{background:#e6f4ef}
+header nav a:hover{background:#d6ece6;color:#075c54}
+@media(max-width:1250px){header small{display:none}header nav{gap:6px}}
+@media(max-width:920px){header nav{gap:4px}header nav button,header nav a{padding:7px 10px;font-size:14px}}
+@media(max-width:760px){header{height:auto;flex-direction:column;padding:7px 0}header strong{font-size:21px}header .appLogo{width:35px;height:35px}}
+@media(max-width:520px){header nav{width:100%;justify-content:space-evenly;gap:0}header nav button,header nav a{font-size:clamp(11px,3.24vw,14px);padding:7px 4px;white-space:nowrap}}

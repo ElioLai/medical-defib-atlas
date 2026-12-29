@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Defib Atlas</title>
+  <rect width="128" height="128" fill="#ffffff"/>
+  <path fill="#00796f" fill-rule="evenodd" d="M64 9c14 9 28 14 46 18v27c0 29-15 48-46 65C33 102 18 83 18 54V27C36 23 50 18 64 9Zm0 12c-11 7-23 12-35 15v18c0 23 12 39 35 53 23-14 35-30 35-53V36c-12-3-24-8-35-15Z"/>
+  <path fill="#f5790b" d="M69 30 45 69h17l-7 28 30-42H67l8-25Z"/>
+</svg>
