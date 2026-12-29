@@ -3,7 +3,8 @@
    chassis earth or an ordinary probe being suitable is made by the model. */
 function buildReadout(k, detector, source) {
   const { group, block, bar, root, focus, world, connect, jack, screen, label, color, steel, movable } = k
-  const scope = focus(group(root, '显示与采集', [0.798, 0.376, -0.474]), 'scope')
+  const { unit, meter } = integratedMeter(k)
+  const scope = focus(group(root, '示波器', [0.798, 0.376, -0.474]), 'scope')
   scope.scale.setScalar(1.31)
   scopeBody(k, scope)
   block(scope, [0, -0.018, 0], [0.54, 0.031, 0.267], 0x44647d, 0.005)
@@ -13,15 +14,20 @@ function buildReadout(k, detector, source) {
   k.mark('screen', scope, [-0.097, 0.17, 0.11])
   const sockets = []
   const mid = group(scope, '测量网络参考通道')
-  const empty = group(scope, '参考端未接')
+  // A front-end module covers the usual channel ports for load measurements.
+  const isolated = group(scope, '专用高压隔离采集前端')
+  block(isolated, [0.13, 0.052, 0.117], [0.199, 0.067, 0.025], 0x174758, 0.005)
+  label(isolated, 'ISO', [0.197, 0.052, 0.131], 0.054, 0.028, '#ffdc86', '#174758')
+  label(isolated, 'HV', [0.111, 0.052, 0.131], 0.045, 0.026, '#94f0db', '#174758')
   for (let i = 0; i < 4; i++) {
     const x = 0.49 * ((658 + 87 * i) / 1024 - 0.5)
-    if (i === 1) jack(empty, [x, 0.054, 0.105], [0, 0, 1], color.ref, false)
+    if (i === 0 || i === 2)
+      bar(isolated, [x, 0.054, 0.129], [x, 0.054, 0.135], 0.014, i === 0 ? 0xefad49 : 0x995ba6)
     sockets.push(
       world(
         scope,
         jack(
-          i === 1 ? mid : scope,
+          i === 1 || i === 3 ? mid : scope,
           [x, 0.054, 0.105],
           [0, 0, 1],
           [0xefad49, color.ref, 0x85418b, 0x5174a8][i],
@@ -33,7 +39,7 @@ function buildReadout(k, detector, source) {
   k.anchors['scope-port'] = sockets[2]
   const signal = group(root, '检测信号')
   const energy = group(root, '能量读数')
-  const legend = ['Y1 · R · Y2     Zin > 1 MΩ', '100 Ω   /   能量采集'].map(t =>
+  const legend = ['示波器   /   Y1 − Y2', '示波器   /   100 Ω'].map(t =>
     label(scope, t, [-0.084, 0.314, 0.066], 0.311, 0.038, '#f4fffa', '#1b4351')
   )
   block(scope, [-0.084, 0.312, 0.064], [0.313, 0.044, 0.003], 0x1b4351)
@@ -87,9 +93,10 @@ function buildReadout(k, detector, source) {
   })
   const display = screen(scope, [-0.098, 0.176, 0.107], 0.232, 0.15, 742, drawReadout)
   movable.push(s => {
+    scope.visible = !s.integrated
+    unit.visible = s.integrated
     signal.visible = mid.visible = legend[0].visible = !s.energy
-    empty.visible = s.energy
-    energy.visible = legend[1].visible = s.energy
+    isolated.visible = energy.visible = legend[1].visible = s.energy && !s.integrated
     const stamp = [
       s.sign,
       s.key,
@@ -98,66 +105,41 @@ function buildReadout(k, detector, source) {
       s.reading.peak,
       s.reading.e1,
       s.reading.e2,
-      s.firing ? Math.floor(s.progress * 60) : 0,
+      s.conducting,
+      s.held,
+      s.firing ? Math.floor(s.progress * 160) : 0,
       s.reading.computed
     ].join('/')
-    display.update(stamp, s)
+    if (s.integrated) meter.update(stamp, s)
+    else display.update(stamp, s)
   })
   return sockets
 }
+// Generic cutaway for the optional built-in meter. The back and the sloping
+// source board form one housing. No front panel, logo or controls are traced.
+function integratedMeter(k) {
+  const { group, root, focus, block, label, screen } = k
+  const unit = focus(group(root, '集成工装', [0.805, 0, -0.103]), 'scope')
+  block(unit, [0, 0.216, -0.205], [0.81, 0.426, 0.412], 0x3e596b, 0.015)
+  block(unit, [0, 0.586, -0.17], [0.812, 0.312, 0.335], 0xe3ecf0, 0.018)
+  block(unit, [0, 0.589, 0.002], [0.776, 0.267, 0.017], 0x123b4b, 0.008)
+  // Internal measurement stays with the source when the DUT is removed.
+  block(unit, [0, 0.412, 0.044], [0.793, 0.035, 0.094], 0x456679, 0.007)
+  label(unit, '集成工装', [0.225, 0.665, 0.013], 0.233, 0.052, '#e5f5fa', '#123b4b')
+  label(unit, '100 Ω   →   ∫   →   J', [0.225, 0.578, 0.013], 0.265, 0.041, '#9ef6d2', '#123b4b')
+  label(unit, '内置采集   /   示意', [0.225, 0.508, 0.013], 0.267, 0.036, '#b3d5e0', '#123b4b')
+  k.mark('internal', unit, [-0.153, 0.589, 0.014])
+  const meter = screen(unit, [-0.15, 0.589, 0.013], 0.42, 0.236, 840, drawReadout)
+  return { unit, meter }
+}
+
 function drawReadout(ctx, w, h, s) {
-  ctx.fillStyle = '#071f2e'
-  ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = '#174050'
-  ctx.lineWidth = 2
-  for (let y = 110; y < h; y += 48) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(w, y)
-    ctx.stroke()
-  }
-  if (s.key === 'compare' && s.reading.valid) {
+  if (s.key === 'compare' && s.reading.valid && !s.integrated) {
+    ctx.fillStyle = '#071f2e'
+    ctx.fillRect(0, 0, w, h)
     drawComparison(ctx, w, h, s)
-    return
-  }
-  ctx.font = 'bold 49px Arial'
-  ctx.fillStyle = '#7fe0e6'
-  ctx.fillText(s.energy ? '100 Ω   /   E' + (s.key === 'remove' ? 1 : s.pass) : 'Y1 − Y2    /    PEAK', 30, 69)
-  const v = s.reading
-  const show = s.acquired || (s.firing && s.progress >= 1)
-  const integrating = s.conducting && s.energy && v.computed
-  const sample = integrating
-    ? s.trace.joules(s.pulseTime)
-    : s.energy
-      ? s.pass === 1 || s.key === 'remove'
-        ? v.e1
-        : v.e2
-      : v.peak
-  const text = (show || integrating) && v.valid ? sample.toFixed(2) : '--'
-  ctx.font = 'bold 125px Arial'
-  ctx.fillStyle = '#82f6bb'
-  ctx.fillText(text + (s.energy ? ' J' : ' V'), 30, 251, w - 60)
-  ctx.fillStyle = '#d4e5ee'
-  ctx.font = 'bold 45px Microsoft YaHei'
-  const tip = s.key === 'remove' ? '保留 E1' : show ? '教学示值' : s.conducting ? '采集中' : '等待触发'
-  ctx.fillText(tip, 32, 344)
-  ctx.font = 'bold 44px Arial'
-  ctx.fillStyle = '#ffcf79'
-  ctx.fillText(s.sign === 1 ? 'VT +' : 'VT −', 535, 344)
-  ctx.fillStyle = '#254355'
-  ctx.fillRect(30, 390, w - 60, 40)
-  const fraction = !v.valid
-    ? 0
-    : show || integrating
-      ? sample / (s.energy ? v.scale : 1.6)
-      : s.firing
-        ? s.progress
-        : 0
-  ctx.fillStyle = show ? '#40deba' : '#81a6bf'
-  ctx.fillRect(30, 390, (w - 60) * fraction, 40)
-  if (!s.energy && show) {
-    ctx.fillStyle = '#ffb151'
-    ctx.fillRect(30 + (w - 60) / 1.6, 380, 5, 59)
+  } else {
+    drawInstrument(ctx, w, h, s.record, livePoint(s))
   }
 }
 

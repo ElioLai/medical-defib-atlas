@@ -213,7 +213,7 @@ function diagram(s, step) {
       const c = removed ? muted : wire
       path('M326 130V190 M326 234V274', accent)
       node(326, 212, accent, 22, paper)
-      text(326, 219, 'J', accent, 19)
+      text(326, 219, s.method === 'integrated' ? 'J' : 'u(t)', accent, 17)
       node(326, 130, accent)
       node(326, 274, accent)
       text(310, 117, 'E', accent)
@@ -237,7 +237,7 @@ function diagram(s, step) {
           fixed(100 * ratioFor(s, 1), 2) +
           '%     /     负向 ' +
           fixed(100 * ratioFor(s, -1), 2) +
-          '%     ·     分极性比较',
+          (s.method === 'integrated' ? '%     ·     集成工装读 J' : '%     ·     示波器积分 ∫ u² / R dt'),
         muted,
         17
       )

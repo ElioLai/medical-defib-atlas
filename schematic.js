@@ -73,12 +73,11 @@ function circuitView(host, choose) {
       svg +=
         pin(880, y, col) + line('M880 ' + y + 'H1016', col, 2.5) + txt(998, y - 8, ['Y1', 'R', 'Y2'][i], col, 17)
     }
-    const held = s.acquired || (s.firing && s.progress >= 1)
     svg +=
       frame(1016, 55, 204, 227, '#0d3244', 11) +
-      txt(1118, 93, '显示装置', '#daf5ff', 21) +
+      txt(1118, 93, '示波器', '#daf5ff', 21) +
       txt(1118, 132, 'Y1 − Y2', '#79ddcd', 24) +
-      txt(1118, 183, held ? s.reading.peak.toFixed(2) + ' V' : '— —', '#fff', 38) +
+      txt(1118, 183, s.held ? s.reading.peak.toFixed(2) + ' V' : '— —', '#fff', 38) +
       txt(1118, 219, '峰值 · 教学示例', '#b3d4e0') +
       txt(1118, 256, 'Zin > 1 MΩ', '#c0ebe6', 19)
     svg +=
@@ -104,8 +103,9 @@ function circuitView(host, choose) {
         line(`M305 ${y - 6}H${s.removed ? 336 : 399}`, s.removed ? faint : earth)
     })
     svg += line('M399 84V257', earth) + gnd(399, 257) + txt(392, 60, s.removed ? '退出回路' : '接地汇接', earth)
-    svg +=
-      frame(516, 12, 710, 304) + txt(545, 47, '无感 100 Ω 端电压 ·  E = ∫ u²(t) / 100 Ω dt', ink, 21, 'start')
+    const title = s.integrated ? '集成工装 · 内置采集与积分 → 单次能量 / J'
+      : '示波器 · 高压隔离采集 → E = ∫ u²(t) / 100 Ω dt'
+    svg += frame(516, 12, 710, 304) + txt(545, 47, title, ink, 21, 'start')
     for (const i of [1, 2]) {
       const y = 104 + (i - 1) * 67,
         visible = s.pass > i || (s.pass === i && (s.key === 'compare' || (s.firing && s.progress >= 1)))
@@ -114,7 +114,14 @@ function circuitView(host, choose) {
       svg += txt(553, y, i === 1 ? 'E1  接入' : 'E2  移除', color, 19, 'start')
       svg += frame(665, y - 20, 400, 21, '#edf3f5', 3, 'none')
       if (visible && v.valid) svg += frame(665, y - 20, (value * 400) / v.scale, 21, color, 3, 'none')
-      svg += txt(1136, y, visible && v.valid ? Defib.round(value, 2) + ' J' : '待测', color, 21)
+      const active = s.conducting && s.pass === i
+      if (active && v.computed && !s.integrated) {
+        svg += '<rect id="activeFill" x="665" y="' + (y - 20) + '" height="21" rx="3" fill="' + color + '"/>'
+        svg += '<text id="activeJ" x="1136" y="' + y + '" font-size="21" text-anchor="middle" fill="' + color + '"></text>'
+      } else {
+        const text = !v.valid ? '输入无效' : visible ? Defib.round(value, 3) + ' J' : active ? '采集中' : '待测'
+        svg += txt(1136, y, text, color, 20)
+      }
     }
     svg += txt(
       553,
@@ -126,7 +133,10 @@ function circuitView(host, choose) {
       21,
       'start'
     )
-    svg += txt(553, 280, '不使用图 9、10 的 Y1–Y2 网络。两种极性分别比较。', ink, 19, 'start')
+    const note = !v.computed ? '手填示例 · 无原始采样。两种极性分别比较。' :
+      s.integrated ? '读取本次脉冲的焦耳数。两种极性分别比较。' :
+      '测无感负载电压，不使用图 9、10 的 Y1–Y2 网络。'
+    svg += txt(553, 280, note, ink, 19, 'start')
     return svg
   }
   function patient(s, c) {
@@ -193,8 +203,14 @@ function circuitView(host, choose) {
     svg +=
       line('M817 405V495 M817 578V663', ink, 3) +
       element(806, 495, 22, 83) +
-      txt(753, 529, '100 Ω', ink, 19) +
-      txt(753, 558, e ? '无感负载' : '负载', teal)
+      txt(e ? 875 : 753, 529, '100 Ω', ink, 19) +
+      txt(e ? 875 : 753, 558, e ? '无感负载' : '负载', teal)
+    if (e) {
+      svg += line('M817 466H715V499 M715 573V625H817', teal, 2.5) +
+        pin(817, 466, teal) + pin(817, 625, teal) + frame(658, 499, 114, 74, '#e2f5f1', 7, teal) +
+        txt(715, 527, s.integrated ? '内置采集' : '高压隔离', teal, 17) +
+        txt(715, 553, s.integrated ? '读 J' : '至示波器', ink, 17)
+    }
     if (s.removed) svg += pin(572, 405, faint, 6) + txt(586, 383, '开路', ink, 16)
     svg += pin(903, 405, hot, 6) + pin(1013, 405, ink, 6) + pin(958, 477)
     svg +=
@@ -255,6 +271,9 @@ function circuitView(host, choose) {
       s.key,
       s.pass,
       s.sign,
+      s.integrated,
+      s.reading.computed,
+      s.reading.valid,
       s.removed,
       s.conducting,
       s.progress >= 1,
@@ -274,6 +293,12 @@ function circuitView(host, choose) {
         txt(26, 724, '同名 REF 为同一试验参考地，与供电网保护地分开。跨线无圆点处不连接。', earth, 16, 'start') +
         '</g></svg>'
       resize()
+    }
+    const fill = host.querySelector('#activeFill')
+    if (fill) {
+      const energy = s.trace.joules(s.pulseTime)
+      fill.setAttribute('width', (400 * energy) / s.reading.scale)
+      host.querySelector('#activeJ').textContent = energy.toFixed(2) + ' J'
     }
     const angle = (s.position * 2 * Math.atan2(55, 72) * 180) / Math.PI
     host.querySelector('#arm').setAttribute('transform', 'rotate(' + angle + ' 958 477)')

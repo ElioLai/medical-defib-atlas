@@ -101,6 +101,198 @@ main {
   margin-bottom: 13px;
   flex-wrap: wrap;
 }
+#methods,
+.playerFoot,
+.captureLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+#methods {
+  padding: 3px;
+  border: 1px solid #cbdae2;
+  background: white;
+  border-radius: 12px;
+}
+#methods span {
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: 9px;
+}
+#methods button {
+  border: 0;
+}
+#methods [aria-pressed="true"],
+#replayCapture {
+  background: var(--blue);
+  color: white;
+}
+#inspect {
+  padding: 3px 9px;
+  color: #bcfff0;
+  border: 1px solid #508489;
+  background: #174451;
+  font-size: 13px;
+}
+#inspect:hover {
+  background: #256071;
+}
+#workbench:fullscreen #inspect {
+  display: none;
+}
+#workbench:fullscreen #methods {
+  margin: 5px auto 0;
+}
+#lab,
+#playback {
+  scroll-margin-top: 88px;
+}
+#playback {
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#playback .bar {
+  gap: 10px;
+  justify-content: flex-start;
+}
+#playbackTitle {
+  margin-right: 12px;
+}
+#toBench {
+  margin-left: auto;
+}
+.shotPick {
+  gap: 3px;
+}
+.captureBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(16px, 2vw, 35px);
+  padding: clamp(12px, 1.4vw, 24px);
+  align-items: center;
+}
+.instrumentFace {
+  background: #072334;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#traceScreen {
+  width: 100%;
+  height: auto;
+}
+#traceCaption {
+  display: block;
+  color: #c1d8e4;
+  padding: 9px 14px;
+  text-align: center;
+  background: #11364a;
+}
+.captureLine {
+  flex-wrap: wrap;
+}
+#pathName {
+  font-size: 17px;
+}
+#recordState {
+  color: var(--blue);
+  background: var(--soft);
+  border-radius: 18px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+#methodNote,
+#captureCue {
+  line-height: 1.7;
+  margin: 9px 0 13px;
+  color: #385568;
+  font-size: 14px;
+}
+#integralStudy {
+  font-size: 14px;
+}
+#cursor {
+  width: 100%;
+  display: block;
+  margin: 4px 0;
+  accent-color: #047e73;
+  padding: 3px 0;
+}
+#cursorTime {
+  color: var(--blue);
+  font-weight: 700;
+}
+#integralStudy button {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+#sampleReadings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 13px 0 8px;
+}
+#sampleReadings > div {
+  background: #f0f5f7;
+  border-radius: 8px;
+  padding: 9px;
+  overflow-wrap: anywhere;
+}
+#sampleReadings > div:last-child {
+  color: #066c60;
+  background: #e1f5ef;
+}
+#sampleReadings b {
+  display: block;
+  font-size: clamp(16px, 1.44vw, 23px);
+}
+@media (max-width: 900px) {
+  .captureBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .instrumentFace {
+    width: min(100%, 560px);
+    margin: auto;
+  }
+}
+@media (max-width: 640px) {
+  #methods {
+    width: 100%;
+    gap: 3px;
+  }
+  #methods button {
+    flex: 1;
+    padding: 7px;
+  }
+  #playback .bar {
+    padding: 11px;
+    gap: 6px;
+  }
+  #playback .bar button,
+  .extraction button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  #toBench {
+    order: -1;
+    margin: 0;
+  }
+  #playbackTitle {
+    margin-right: 0;
+    flex: 1 0 62%;
+  }
+  #sampleReadings > div {
+    padding: 7px 5px;
+  }
+  #sampleReadings b,
+  #sampleReadings small {
+    font-size: 12px;
+  }
+  #traceCaption {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+}
 #modes {
   gap: 6px;
   padding: 4px;

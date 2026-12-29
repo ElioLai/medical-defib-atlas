@@ -69,6 +69,9 @@ const Defib = (() => {
   const C = 32e-6,
     VT = 5000,
     load = 100
+  const pulseDuration = 0.04
+  const switchTime = 0.08
+  const sweepLength = 0.89
   const initial = fig => ({
     fig,
     first: 1,
@@ -80,6 +83,7 @@ const Defib = (() => {
     peaks: [0.85, 0.92],
     recovery: [0, 0],
     delay: null,
+    method: 'scope',
     branch: 1000,
     e1: [270, 269.9],
     e2: [300, 300]
@@ -222,6 +226,31 @@ const Defib = (() => {
     const recovery = recoveryCases[v.recovery]
     return { state: v.pass ? recovery.state : 'bad', text: peak + ' · ' + recovery.result }
   }
+  // A stored trace belongs to the pulse that produced it, even when the
+  // equipment branch is subsequently removed. Manual J entries have no samples.
+  function capture(c, sign, shot, reading = readings(c, sign)) {
+    if (c.fig !== 11) return { kind: 'peak', sign, peak: reading.peak }
+    return {
+      kind: c.method === 'integrated' ? 'integrated' : 'scope',
+      sign,
+      shot,
+      energy: reading.valid ? reading['e' + shot] : null,
+      trace: reading.computed ? response(11, shot === 1 ? c.branch : null) : null
+    }
+  }
+  function sampleAt(record, seconds) {
+    if (!record.trace || record.kind !== 'scope') return null
+    const t = Math.max(0, seconds)
+    const volts = record.sign * record.trace.voltage(t)
+    return { volts, watts: (volts * volts) / load, joules: record.trace.joules(t) }
+  }
+  // Inverse of the expanded leading edge in snapshot. The extra hold interval
+  // keeps a seek to the end of the trace inside the same pulse.
+  function seekPulse(row, seconds) {
+    const progress = Math.cbrt(clamp(seconds / pulseDuration))
+    const fraction = progress >= 1 ? 0.99 : switchTime + sweepLength * progress + 1e-12
+    return row.start + fraction * (row.end - row.start)
+  }
   // Each row represents one repeatable phase. The release and reset stages
   // are explicit so seeking never leaves a previously energized branch active.
   function timeline(c) {
@@ -263,21 +292,22 @@ const Defib = (() => {
     const removed = energy && pass === 2 && (key !== 'remove' || part >= 0.14)
     const charging = key === 'charge',
       firing = key === 'pulse'
-    const progress = firing ? clamp((part - 0.08) / 0.89) : 0
+    const progress = firing ? clamp((part - switchTime) / sweepLength) : 0
     // Expand the leading edge, then show the decay to 40 ms.
-    const pulseTime = 0.04 * progress ** 3
+    const pulseTime = pulseDuration * progress ** 3
     // A moving contact is open, never both connected at once.
-    const conducting = firing && part >= 0.08 && progress < 1
-    const transferring = (charging && part < 0.07) || (firing && part < 0.08)
+    const conducting = firing && part >= switchTime && progress < 1
+    const transferring = (charging && part < 0.07) || (firing && part < switchTime)
     const status = transferring ? 'open' : charging ? 'A' : firing ? 'B' : 'idle'
     const charged = charging ? clamp((part - 0.07) / 0.9) : 0
     const nominal = charging ? VT * (1 - Math.pow(1 - charged, 3)) : 0
     const reading = readings(c, sign)
     const trace = response(c.fig, energy && !removed ? c.branch : null)
     const capV = firing ? trace.capacitor(pulseTime) : nominal
-    const position = charging ? clamp(part / 0.07) : firing ? 1 - clamp(part / 0.08) : 0
+    const position = charging ? clamp(part / 0.07) : firing ? 1 - clamp(part / switchTime) : 0
     const circuit = connections(c)
     const acquired = ['read', 'recover', 'remove', 'compare'].includes(key)
+    const record = capture(c, sign, key === 'remove' ? 1 : pass, reading)
     return {
       ...row,
       time,
@@ -298,6 +328,9 @@ const Defib = (() => {
       status,
       nominal,
       reading,
+      record,
+      integrated: record.kind === 'integrated',
+      held: acquired || (firing && progress >= 1),
       selected: energy || removed ? '' : c.target,
       active: removed ? [] : circuit.active,
       grounded: removed ? [] : circuit.grounded,
@@ -327,6 +360,10 @@ const Defib = (() => {
     round,
     clamp,
     response,
+    pulseDuration,
+    seekPulse,
+    capture,
+    sampleAt,
     readings,
     decision,
     timeline,

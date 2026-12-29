@@ -25,6 +25,12 @@
       if (obj.geometry?.type === 'TubeGeometry') wires.push(obj)
     })
     const named = name => wires.filter(w => w.name === name)
+    const visible = name => root.getObjectByName(name).visible
+    check(visible('集成工装') === s.integrated, 'Integrated instrument mismatch')
+    check(visible('示波器') === !s.integrated, 'Scope still present on self-contained rig')
+    check(visible('专用高压隔离采集前端') === (s.energy && !s.integrated), 'HV module mismatch')
+    check(visible('无感负载内置采集') === s.integrated, 'Internal acquisition mismatch')
+    check(visible('100 Ω 两端的能量采集') === (s.energy && !s.integrated), 'External terminals mismatch')
     const only = name => {
       const matching = named(name)
       check(matching.length === 1, 'Missing or duplicate ' + name)
@@ -33,7 +39,7 @@
     if (s.energy) {
       check(!named('Y1').length && !named('R').length && !named('Y2').length, 'Detector still connected')
       const sense = named('无感负载两端的隔离采集示意')
-      check(sense.length === 2, '100 Ω load missing a sense lead')
+      check(sense.length === (s.integrated ? 0 : 2), 'Incorrect count of isolated external sense leads')
       sense.forEach((wire, i) => {
         closeTo(wire, 0, generator.sensePaths[i][0])
         closeTo(wire, 1, inputs[i * 2])
@@ -123,6 +129,10 @@
         const c = { ...base, ...group }
         for (const row of plan.rows.filter(x => x.key === 'pulse')) {
           checkRig(Defib.snapshot(c, plan, row.start + 1.8), c)
+          if (fig === 11) {
+            const integrated = { ...c, method: 'integrated' }
+            checkRig(Defib.snapshot(integrated, plan, row.start + 1.8), integrated)
+          }
         }
       }
     }

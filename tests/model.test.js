@@ -252,3 +252,61 @@ test('Only the equipment branch changes E1. Reversing a linear model preserves d
     previous = pos.e1
   }
 })
+
+test('Only the scope load channel has physical u(t), P(t) and partial energy samples', () => {
+  for (const fig of [9, 10]) {
+    const peak = D.capture({ ...D.initial(fig), method: 'integrated' }, -1, 1)
+    assert.equal(peak.kind, 'peak')
+    assert.equal(peak.peak, 0.92)
+    assert.equal(D.sampleAt(peak, 0.001), null)
+  }
+  const c = D.initial(11)
+  const plus = D.capture(c, 1, 1)
+  const minus = D.capture(c, -1, 1)
+  for (const t of [0, 1e-5, plus.trace.peakTime, 0.005, D.pulseDuration]) {
+    const a = D.sampleAt(plus, t)
+    const b = D.sampleAt(minus, t)
+    close(a.volts, -b.volts, 1e-9)
+    close(a.watts, a.volts ** 2 / 100, 1e-6)
+    close(a.watts, b.watts, 1e-6)
+    close(a.joules, b.joules, 1e-9)
+  }
+  const peak = D.sampleAt(plus, plus.trace.peakTime)
+  close(peak.joules, 67.13, 0.01)
+  assert.ok(peak.joules < plus.energy)
+  close(D.sampleAt(plus, D.pulseDuration).joules, plus.energy, 1e-5)
+  for (const shot of [1, 2]) {
+    const manual = D.capture({ ...c, branch: null }, -1, shot)
+    assert.equal(manual.trace, null)
+    assert.equal(D.sampleAt(manual, 0.001), null)
+    const direct = D.capture({ ...c, method: 'integrated' }, -1, shot)
+    assert.equal(D.sampleAt(direct, 0.001), null)
+    assert.equal(direct.energy, D.capture(c, -1, shot).energy)
+  }
+})
+
+test('Scrubbing preserves polarity and shot. E1 stays on screen during removal', () => {
+  for (const first of [1, -1]) {
+    const c = { ...D.initial(11), first }
+    const plan = D.timeline(c)
+    for (const row of plan.rows.filter(x => x.key === 'pulse')) {
+      for (const t of [0, 1e-5, 0.0007, 0.004, 0.033, D.pulseDuration]) {
+        const s = D.snapshot(c, plan, D.seekPulse(row, t))
+        assert.equal(s.key, 'pulse')
+        assert.equal(s.sign, row.sign)
+        assert.equal(s.record.shot, row.pass)
+        assert.equal(s.held, t === D.pulseDuration)
+        close(s.pulseTime, t, 1e-9)
+      }
+    }
+    const removed = moment(c, 'remove', 0.8, 2)
+    assert.ok(removed.removed && removed.held)
+    assert.equal(removed.trace, D.response(11))
+    assert.equal(removed.record.shot, 1)
+    assert.equal(removed.record.trace, D.response(11, c.branch))
+    const charging = moment(c, 'charge', 0.9, 2)
+    assert.equal(charging.held, false)
+    assert.equal(charging.record.shot, 2)
+    assert.equal(charging.record.trace, D.response(11))
+  }
+})

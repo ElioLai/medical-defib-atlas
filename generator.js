@@ -201,6 +201,16 @@ function buildGenerator(k) {
   label(deck, 'EUT', [-0.317, 0.464, 0.006], 0.06, 0.03)
   const earth = post(deck, [-0.32, 0.069], ref, 0.012)
   const sense = group(deck, '100 Ω 两端的能量采集')
+  const inside = group(deck, '无感负载内置采集')
+  // The two taps terminate on one internal measuring block. Keep the load
+  // labels on the right of this branch, clear of the equipment connection.
+  label(inside, '内置计量', [-0.254, 0.193, 0.007], 0.153, 0.04, '#e0fffa', '#146458')
+  for (const y of [0.495, 0.115]) post(inside, [-0.152, y], 0x166b63)
+  trace(inside, [
+    [-0.152, 0.495], [-0.254, 0.495], [-0.254, 0.402],
+    [-0.369, 0.402], [-0.369, 0.193], [-0.33, 0.193]
+  ], 0x167264)
+  trace(inside, [[-0.152, 0.115], [-0.254, 0.115], [-0.254, 0.173]], 0x167264)
   const sensePlus = post(sense, [-0.152, 0.495], hot)
   const senseZero = post(sense, [-0.152, 0.115], ref)
   label(sense, '∫ u²/R dt', [-0.255, 0.174, 0.007], 0.156, 0.035, '#195366')
@@ -251,7 +261,9 @@ function buildGenerator(k) {
     applyPath(s.conducting && !s.removed ? s.progress : -1)
     for (const pair of [branchLabels, inductors, switchLabels])
       pair.forEach((item, i) => (item.visible = i === e))
-    sense.visible = nonInductive.visible = s.energy
+    sense.visible = s.energy && !s.integrated
+    inside.visible = s.integrated
+    nonInductive.visible = s.energy
     if (s.firing) lever.set(A, B, Defib.clamp(s.part / 0.08))
     else if (s.charging) lever.set(B, A, Defib.clamp(s.part / 0.07))
     else lever.set(B)

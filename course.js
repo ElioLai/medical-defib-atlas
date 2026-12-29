@@ -19,9 +19,12 @@ function mountLab() {
   const hints = [
     '请学员先指出底部箔与外壳箔，再断开 PE，观察新增的机壳侧选点。试把两个极性的峰值分别设为 1.00 V 和 1.01 V。',
     '先选择 LA，再沿蓝线寻找其余导联的参考地。切换共用 ECG / IBP 案例，核对同一应用部分的连接范围。',
-    '从 0 Ω 强分流切到 5 kΩ，比较接入时的能量。暂停在移除设备这一步，确认 100 Ω 负载仍在电路中。'
+    '在「读数回放」对比电压峰值时的部分积分和完整脉冲。再切到集成工装，比较同一组 E₁ 与 E₂。两种方式都测无感 100 Ω 负载上的能量。'
   ]
-  let c = saved[0],
+  const query = new URLSearchParams(location.search)
+  const start = saved.find(test => String(test.fig) === query.get('fig')) || saved[0]
+  if (start.fig === 11 && query.get('method') === 'integrated') start.method = 'integrated'
+  let c = start,
     current,
     rig,
     view = 'overview',
@@ -76,6 +79,28 @@ function mountLab() {
   }
   const chart = waveChart($('wave'))
   const player = createPlayer(draw, onEnd)
+  const playback = capturePlayback(player, changeMethod)
+  const methodButtons = document.querySelectorAll('#methods button')
+  for (const button of methodButtons) button.onclick = () => changeMethod(button.dataset.method)
+  function methodName() {
+    if (c.fig !== 11) return '示波器峰值'
+    return c.method === 'integrated' ? '集成工装' : '示波器积分'
+  }
+  function updateMethod() {
+    $('methods').hidden = c.fig !== 11
+    for (const b of methodButtons) b.setAttribute('aria-pressed', String(c.method === b.dataset.method))
+    $('cameras').querySelector('[data-key="scope"]').textContent = c.fig === 11 ? methodName() : '示波器'
+    if (c.fig === 11) $('methodHint').textContent = c.method === 'integrated'
+      ? '部分市售工装内置采集与积分，直接读 J。此处展示通用功能，按同一判据比较。'
+      : '专用高压隔离前端采集 100 Ω 负载电压。点「读数回放」，查看示波器如何计算 J。'
+  }
+  function changeMethod(method) {
+    if (c.fig !== 11 || c.method === method) return
+    // A teaching view only. Preserve the clock, case, values and polarity.
+    c.method = method
+    updateMethod()
+    player.draw(true)
+  }
   const btn = (title, action) => {
     const button = document.createElement('button')
     button.textContent = title
@@ -117,14 +142,13 @@ function mountLab() {
   }
   function autoView(s) {
     if (s.key === 'prepare' && !s.reverse) return s.part < 0.46 ? 'overview' : 'earth'
-    if (s.key === 'pulse' && !s.energy && s.part < 0.3) return 'source'
-    if (s.key === 'pulse' && !s.energy && s.part > 0.64) return 'network'
-    if (s.key === 'route' && s.energy && s.part > 0.49) return 'network'
-    if (s.key === 'pulse' && s.energy && s.part > 0.68) return 'scope'
+    if (s.key === 'route' && s.part > 0.52) return 'network'
+    // Show the pulse while the trace is still sweeping, not just the held value.
+    if (s.key === 'pulse') return s.part < 0.12 ? 'source' : 'scope'
     if (s.key === 'remove' && s.part < 0.46) return 'source'
     if (s.key === 'route' && c.target === 'pe') return 'earth'
     if (s.key === 'route' && c.target === 'base') return 'pickup'
-    if (s.key === 'read' && s.part > 0.56) return 'scope'
+    if (s.key === 'read') return 'scope'
     return s.camera
   }
   for (const [key, [title]] of Object.entries(rigViews)) {
@@ -171,9 +195,8 @@ function mountLab() {
   $('exitFull').onclick = () => document.exitFullscreen()
   document.onfullscreenchange = () => {
     $('exitFull').hidden = !document.fullscreenElement
-    if (document.fullscreenElement) {
-      $('workbench').prepend($('modes'))
-    } else document.querySelector('.heading').prepend($('modes'))
+    const target = document.fullscreenElement ? $('workbench') : document.querySelector('.heading')
+    target.prepend($('modes'), $('methods'))
   }
   const tabs = [...document.querySelectorAll('nav button')]
   function navigate(i) {
@@ -236,7 +259,7 @@ function mountLab() {
         ],
         c.branch ?? ''
       )
-      panel += '<p class="panelNote">规定部位接地，按说明书选择附件。按同一极性先测 E1，再移除设备并重测 E2。</p>'
+      panel += '<p class="panelNote" id="methodHint"></p>'
     } else {
       panel += select(
         'pe',
@@ -260,7 +283,7 @@ function mountLab() {
           leads.slice(0, 3).map((v, i) => [i, v]),
           c.unusedLine
         )
-      panel += '<p class="panelNote">L / N 接网运行 · 外部 FE 移除 · 参考地与供电网保护地分开。</p>'
+      panel += '<p class="panelNote">示波器读取 Y₁−Y₂ 峰值。L / N 接网运行，外部 FE 移除，参考地与供电网保护地分开。</p>'
     }
     $('panel').innerHTML = panel
     bind('case', v => {
@@ -393,14 +416,15 @@ function mountLab() {
         })
       }
     }
-    $('sourceLinks').innerHTML = link(c.fig + 531, '图 ' + c.fig) + link(542, '程序') + link(559, '表 5')
-    const titles = energy ? { earth: '设备接地', network: '接地汇接', monitor: '监护仪', scope: '能量采集' } : {}
+    $('sourceLinks').innerHTML = link(energy ? 543 : c.fig + 531, '图 ' + c.fig) + link(542, '程序') + link(559, '表 5')
+    const titles = energy ? { earth: '设备接地', network: '接地汇接', monitor: '监护仪' } : {}
     for (const b of $('cameras').children) {
       const key = b.dataset.key
       b.textContent = titles[key] || rigViews[key][0]
     }
     $('alarms').hidden = energy
     $('alarmCase').hidden = energy
+    updateMethod()
   }
   function reviewRecovery(i) {
     const sign = i === 0 ? 1 : -1
@@ -527,6 +551,7 @@ function mountLab() {
     else rig.update(s, cfg)
     chart.draw(s, cfg)
     updateLive(s)
+    playback.draw(s, cfg)
     if (s.complete && !visited.has(Defib.groupKey(cfg)) && player.playing()) {
       visited.add(Defib.groupKey(cfg))
       showGroups()
@@ -557,7 +582,7 @@ function mountLab() {
             : 'PE ' + (cfg.pe ? '接通' : '断开') + ' · 外部 FE 移除'
       ],
       [
-        s.energy ? '能量采集' : '检测网络输入',
+        methodName(),
         s.energy ? '无感 100 Ω · ' + (s.removed ? 'E2' : 'E1') : Defib.pointName(cfg)
       ]
     ]
@@ -566,8 +591,8 @@ function mountLab() {
       .join('')
     $('liveTitle').textContent = s.energy ? '能量记录 · ' + signText(s.sign) : '连接核对 · ' + signText(s.sign)
     $('tip').textContent = s.energy
-      ? '设备附件按说明书。图 11 的患者电路地与图 9、10 移除外部 FE 是不同要求。'
-      : '测量网络的 R 为参考端。显示器输入阻抗 > 1 MΩ。参考地与供电网保护地分开。'
+      ? '按说明书选附件并核对接地。图 11 测量 100 Ω 负载能量。示波器积分和内置计量均按每种极性分别比较。'
+      : '测量网络的 R 为参考端。显示装置输入阻抗 > 1 MΩ。示波器读 Y₁−Y₂ 峰值，参考地与供电网保护地分开。'
     if (s.energy)
       $('meter').innerHTML = [1, 2]
         .map(n => '<div>E' + n + ' <span><i id="bar' + n + '"></i></span><b id="joule' + n + '">待测</b></div>')
@@ -593,8 +618,10 @@ function mountLab() {
     const u = round((s.sign * s.trace.voltage(s.pulseTime)) / 1000, 2)
     let quick = live
     if (instant) {
-      const prediction = !(s.energy && c.branch === null && !s.removed)
-      quick = scaled + (prediction ? ' · 100 Ω  ' + u + ' kV' : ' · 模拟采集')
+      if (!s.energy) quick = '示波器 · Y1−Y2 峰值采集'
+      else if (s.held && v.valid) quick = 'E' + s.pass + '　' + round(s.record.energy, 3) + ' J'
+      else if (s.integrated || !v.computed) quick = methodName() + ' · 等待单次读数'
+      else quick = scaled + ' · 100 Ω  ' + u + ' kV'
     } else if (s.energy && v.valid) {
       if (s.key === 'compare') quick = 'E1 / E2　' + round(v.ratio, 3) + '%'
       else if (s.key === 'remove') quick = 'E1　' + round(v.e1, 3) + ' J'
@@ -617,7 +644,7 @@ function mountLab() {
     for (const n of [1, 2]) {
       const done = s.pass > n || (s.pass === n && (s.key === 'compare' || s.progress === 1))
       const during = s.pass === n && s.firing
-      const value = done ? v['e' + n] : during && v.computed ? s.trace.joules(s.pulseTime) : null
+      const value = done ? v['e' + n] : during && !s.integrated && v.computed ? s.trace.joules(s.pulseTime) : null
       $('bar' + n).style.width = (v.valid && value !== null ? (100 * value) / v.scale : 0) + '%'
       $('joule' + n).textContent = !v.valid
         ? '输入无效'
@@ -724,7 +751,8 @@ function mountLab() {
         : 'good'
     const report = choices.map((sign, i) => signText(sign) + '　' + states[i].text)
     box.innerHTML = report.join('<br>') + '<br><small>仅记录本组练习，不能代表整机合格。</small>'
-    const mode = visited.has(Defib.groupKey(c)) ? '教学判读 · 该组曾播至末尾' : '教学判读 · 未完整播放'
+    const mode = '教学判读 · ' + methodName() +
+      (visited.has(Defib.groupKey(c)) ? ' · 该组曾播至末尾' : ' · 未完整播放')
     records.unshift({
       key: Defib.groupKey(c),
       rows: choices.map((sign, i) => {

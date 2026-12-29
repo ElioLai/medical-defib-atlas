@@ -71,11 +71,12 @@ function createPlayer(onFrame, onEnd) {
     const delta = Math.max(0, now - last)
     last = now
     time = Math.min(stopAt ?? plan.duration, time + (delta * Number($('rate').value)) / 1000)
-    draw()
     if (stopAt !== null && time >= stopAt) {
       pause()
+      draw()
       return
     }
+    draw()
     if (time === plan.duration) {
       pause()
       if (playlist && onEnd(playlist)) start()
@@ -116,7 +117,12 @@ function createPlayer(onFrame, onEnd) {
     )
     jump(0)
   }
-  play.onclick = () => (id ? pause() : start())
+  play.onclick = () => {
+    if (id) {
+      pause()
+      draw()
+    } else start()
+  }
   $('rewind').onclick = () => jump(0)
   seek.oninput = () => jump(Number(seek.value))
   document.addEventListener('visibilitychange', () => {
@@ -165,7 +171,8 @@ function describe(s, c) {
         (s.energy ? '重新接入设备，从 E1 开始。' : '保持原选点和 PE 条件，重新测试。')
       )
     return s.energy
-      ? '核对说明书推荐的电缆、电极和换能器。设备先接入，记录 100 Ω 无感负载的能量。'
+      ? '按说明书选附件。先接设备测 E₁，移去设备再测 E₂。' +
+        (s.integrated ? '本例由工装内置计量模块显示每次放电的焦耳数。' : '示波器经专用高压隔离前端采集无感 100 Ω 负载电压。')
       : '确认防除颤应用部分及附件。监护仪接网运行，记录基线。PE ' +
           (c.pe ? '接通' : '断开') +
           '，移除外部 FE 连接。'
@@ -203,19 +210,21 @@ function describe(s, c) {
       return (
         'S 从 A 转至 B，断开充电源。' +
         (s.removed ? '设备支路开路，只保留负载。' : '设备支路与 100 Ω 负载并联。') +
-        '对负载端电压平方除以 100 Ω 后积分，取得 ' +
+        (!v.computed ? '使用手填的示例能量 ' : s.integrated
+          ? '工装内置采集和积分模块，放电结束后读取 '
+          : '示波器采集 u(t)，对 u²(t) / 100 Ω 积分，取得 ') +
         (s.removed ? 'E2' : 'E1') +
         '。'
       )
     return (
       'S 转到放电侧。' +
       (c.fig === 9 ? '同一功能同时受激。' : '本轮只有 ' + lines + ' 受激。') +
-      '同步捕获 Y1–Y2 峰值。暴露结束即开始核查恢复，读表不增加等待时间。'
+      '示波器同步捕获 Y1–Y2 峰值。暴露结束即开始核查恢复，读表不增加等待时间。'
     )
   }
   if (s.key === 'read')
     return (
-      '回看已捕获的峰值。R1 取样，R2 和二极管、电容网络形成检测输出。示例 ' +
+      '回看示波器上的 Y₁−Y₂ 峰值。R1 取样，R2 和二极管、电容网络形成检测输出。示例 ' +
       v.peak.toFixed(2) +
       ' V，' +
       (v.pass ? '未超过' : '超过') +

@@ -28,7 +28,8 @@ function rigGuides(host, anchors) {
         add('bottom', '底部金属箔', 'left', 0.5)
         add(e ? 'ap-earth' : 'pe', peText, 'left', 0.87, refs)
       } else add('ecg', '设备已退出回路', 'left', 0.22)
-      add('screen', e ? '100 Ω 能量采集' : 'Y1 − Y2 峰值', 'right', 0.14)
+      add(s.integrated ? 'internal' : 'screen',
+        s.integrated ? '集成工装 · 读 J' : e ? '示波器 · 负载积分' : '示波器 · Y1 − Y2', 'right', 0.14)
       add('switch', s.charging ? 'S · 充电侧' : s.firing ? 'S · 放电侧' : '充放电开关 S', 'right', 0.414, hv)
       add('c', '32 µF 储能', 'right', 0.884)
     }
@@ -83,7 +84,8 @@ function rigGuides(host, anchors) {
       else if (s.apart.length) add('channel-' + s.apart[0], '另一功能断开', 'right', 0.55, pe)
       else add('feed', '同功能并接', 'right', 0.728, hv)
     }
-    if (key === 'scope') add('scope-port', e ? '跨无感 100 Ω 采集' : 'Zin > 1 MΩ', 'right', e ? 0.66 : 0.84)
+    if (key === 'scope' && !s.integrated)
+      add('scope-port', e ? '高压隔离采集前端' : 'Zin > 1 MΩ', 'right', e ? 0.76 : 0.84)
     if (key === 'monitor' && !e) add('ecg', s.key === 'recover' ? '核查基本性能' : '心电监护示例', 'left', 0.8)
     return list
   }

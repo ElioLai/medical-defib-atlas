@@ -40,6 +40,7 @@ with sync_playwright() as p:
                       else ["选观察点", "放电采集", "读取峰值", "核查恢复"])
             for phase in phases:
                 assert any(phase in r for r in rows), (phase, rows)
+            assert any("示波器" in r and ("放电采集" in r or "测 E1" in r) for r in rows), rows
     assert tab.inner_text("#badge") == "本组结束 · 两种极性"
     assert tab.inner_text("#count") == "0 组"
     assert not errors and not tab.is_visible("#feedback"), errors

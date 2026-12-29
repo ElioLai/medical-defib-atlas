@@ -207,6 +207,11 @@ function renderInspector() {
       ['single', '一次性传感器'],
       ['tip', '导管顶端传感器']
     ])
+  if (m === 'energy')
+    inside += options('method', '测量方式', s.method, [
+      ['scope', '示波器积分'],
+      ['integrated', '集成工装 · 单次读数']
+    ])
   inside +=
     '<div class="readings">' +
     fieldsByMode[m].map(slider).join('') +
@@ -286,7 +291,9 @@ function syncChart() {
           )
         })
         .join('') +
-      '<p>刻线表示 90%。选择极性可演示对应一对记录。实测时每一适用连接都须分别判断。</p></article>'
+      '<p>刻线表示 90%。这里用模拟的 J 值练习判读。按每个适用连接、每种极性分别比较。</p>' +
+      '<a class="back" href="../index.html?fig=11&amp;method=' + s.method + '#playback" target="_blank" rel="noopener">在通标台架查看' +
+      (s.method === 'integrated' ? '集成工装读数' : '示波器积分回放') + ' ↗</a></article>'
   } else {
     el.innerHTML =
       '<article class="panel comparison"><h3>传感器准备</h3>' +
@@ -439,6 +446,12 @@ function tick(now) {
 function changeField(el) {
   const name = el.dataset.field
   s[name] = el.type === 'checkbox' ? el.checked : typeof s[name] === 'number' ? Number(el.value) : el.value
+  if (name === 'method') {
+    steps = schedule(s)
+    syncChart()
+    paintStep(true)
+    return
+  }
   currentPreset = -1
   if (el.type === 'range') {
     paintRange(el)

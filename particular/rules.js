@@ -47,6 +47,7 @@ function fresh(key, mode) {
     key,
     mode: mode || modesFor(key)[0] || 'review',
     pol: 1,
+    method: 'scope',
     device: 'I',
     supply: 'both',
     leads: key === '225' ? 10 : 5,
@@ -183,19 +184,24 @@ function schedule(s) {
   const polarity = s.pol === 1 ? '正' : '负'
   if (s.mode === 'energy') {
     const p = s.pol === 1 ? [s.pos1, s.pos2] : [s.neg1, s.neg2]
+    const integrated = s.method === 'integrated'
+    const acquisition = integrated ? '集成工装在内部采集负载电压并计算能量。' :
+      '示波器经高压隔离前端观察 E、F 间电压，对 u² / 100 Ω 积分。'
     return [
-      ['接入设备', '保留测量支路', 'C、D 接入设备和指定电缆。E、F 测量 100 Ω 负载，设备支路串联 400 Ω。', 'load'],
+      ['接入设备', '保留测量支路', 'C、D 接入设备和指定电缆，设备支路串联 400 Ω。' + acquisition, 'load'],
       [
         '测 E₁',
         polarity + '极性 · 设备接入',
-        '开关 S 经 A 充电后切到 B，记录 100 Ω 负载能量 E₁ = ' + p[0] + ' J。',
+        '开关 S 经 A 充电后切到 B。' + (integrated ? '直接读取工装的单次能量' : '记录示波器对完整脉冲的积分结果') +
+          ' E₁ = ' + p[0] + ' J。',
         'e1'
       ],
       ['移去设备', '安全隔离后断开 C、D', '移去设备及其电缆。保留发生器、100 Ω 负载和 E、F 测量通道。', 'remove'],
       [
         '测 E₂',
         polarity + '极性 · 设备移去',
-        '相同极性、相同条件重复充放电。负载能量 E₂ = ' + p[1] + ' J。',
+        '保留 100 Ω 负载，在相同极性下重复充放电。' + (integrated ? '工装读数' : '示波器积分值') +
+          ' E₂ = ' + p[1] + ' J。',
         'e2'
       ],
       [
@@ -247,7 +253,7 @@ function schedule(s) {
       [
         '选测点',
         '按 S₂ 选择适用的测量位置',
-        '依图 201.101 核对测量网络、传感器和受测部位。检查 Y₁ 与 Y₂ 之间的峰值。',
+        '依图 201.101 核对测量网络、传感器和受测部位。本例用示波器观察 Y₁ 与 Y₂ 之间的峰值。',
         'ground'
       ],
       ['正向', '正向峰值 ' + fixed(s.pos, 2) + ' V', 'S₁ 动作后，读取测量网络 Y₁−Y₂ 峰值，限值为 1 V。', 'pulse'],

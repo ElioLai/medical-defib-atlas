@@ -462,7 +462,7 @@ function makeBench(container) {
     })
     if (!ibp)
       repaint(mux, '#193446', (ctx, txt) => {
-        txt(energy ? 'ENERGY' : s.mode === 'cm' ? 'COMMON' : 'DIFF', 27, 47, 40, blue)
+        txt(energy ? (s.method === 'integrated' ? '内置计量' : '高压隔离采集') : s.mode === 'cm' ? 'COMMON' : 'DIFF', 27, 47, 40, blue)
         txt(
           energy
             ? disconnected
@@ -478,7 +478,7 @@ function makeBench(container) {
         )
         txt(
           energy
-            ? '400 Ω    /    100 Ω'
+            ? s.method === 'integrated' ? '100 Ω    /    J' : 'E − F    /    u(t)'
             : s.mode === 'cm'
               ? 'S3    ' + (['isolate', 'charge', 'pulse'].includes(id) ? 'CLOSED' : 'OPEN')
               : 'LEAD    ' + l.display,
@@ -534,9 +534,9 @@ function makeBench(container) {
           ? 'IBP   /   带压恢复'
           : leakage
             ? 'DOME   /   隔膜泄漏'
-            : 'Y₁ − Y₂   /   峰值'
+            : '示波器   /   Y₁ − Y₂ 峰值'
         : energy
-          ? '100 Ω   /   能量'
+          ? s.method === 'integrated' ? '集成工装   /   100 Ω' : '示波器积分   /   100 Ω'
           : s.key === '225'
             ? 'ECG   /   诊断'
             : 'ECG   /   监护'

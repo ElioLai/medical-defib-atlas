@@ -28,7 +28,7 @@ function scopeBody(kit, unit) {
       cover(1024, 576)
       round(26, 19, 970, 536, 23, '#fdfefe', '#e3eaf3', '#c2cfdc')
       badge('ATLAS', 54, 32, 99, 29)
-      label('ATLAS    DIFF DISPLAY', 166, 55, 19, '#304f6e')
+      label('DIGITAL OSCILLOSCOPE', 166, 55, 19, '#304f6e')
       round(49, 72, 516, 336, 12, '#677f92', '#ffffff')
       round(54, 77, 506, 326, 9, '#0c2637')
       for (let y = 96; y < 408; y += 43) {

@@ -491,7 +491,11 @@ function exampleFromSimulation() {
       [1, [force.neg1, force.neg2]]
     ]) {
       const scale = form.type === 'J' ? 1 : 1000
-      Object.assign(form.rows[i], { e1: String(v[0] * scale), e2: String(v[1] * scale), note: '演练模拟值' })
+      Object.assign(form.rows[i], {
+        e1: String(v[0] * scale),
+        e2: String(v[1] * scale),
+        note: '演练模拟值 · ' + (force.method === 'integrated' ? '集成工装' : '示波器积分')
+      })
     }
   } else if (form.key === 'recovery') {
     const row = form.rows[force.mode === 'cm' && force.pol === -1 ? 1 : 0]

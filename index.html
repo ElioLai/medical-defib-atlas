@@ -11,6 +11,11 @@
 <section id="lab" aria-label="防除颤互动实验室">
   <div class="heading">
     <div id="modes" aria-label="选择试验"></div>
+    <div id="methods" role="group" aria-label="图 11 测量方式" hidden>
+      <span>测量方式</span>
+      <button data-method="scope" aria-pressed="true">示波器积分</button>
+      <button data-method="integrated" aria-pressed="false">集成工装</button>
+    </div>
     <div class="row"><button id="guide">授课提示</button><button id="full">全屏演示</button></div>
   </div>
   <div id="hint" class="note" hidden></div>
@@ -45,7 +50,7 @@
         <div class="direction"><div id="polarity"></div><label><input id="follow" type="checkbox" checked> 镜头跟随</label></div>
         <div id="steps" aria-label="选择步骤"></div>
         <div id="explain" aria-live="polite"></div>
-        <small>点击箔片、选点端、PE 触刀或导联可换工况。拖动旋转，滚轮缩放。光点仅标路径，时长为演示时间。</small>
+        <div class="playerFoot"><small>点击箔片、选点端、PE 触刀或导联可换工况。光点仅标路径，时长为演示时间。</small><button id="inspect">读数回放 ↓</button></div>
       </div>
     </article>
     <aside>
@@ -60,6 +65,36 @@
     </aside>
   </div>
   <div id="feedback" class="note" hidden></div>
+  <article id="playback" aria-labelledby="playbackTitle">
+    <div class="bar">
+      <b id="playbackTitle">示波器读数回放</b>
+      <div class="row shotPick" role="group" aria-label="选择回放极性">
+        <button data-sign="1">正极性</button><button data-sign="-1">负极性</button>
+      </div>
+      <div class="row shotPick" id="shotSelect" role="group" aria-label="选择回放脉冲" hidden>
+        <button data-shot="1">E₁ 接入</button><button data-shot="2">E₂ 移去</button>
+      </div>
+      <button id="toBench">返回台架 ↑</button>
+    </div>
+    <div class="captureBody">
+      <div class="instrumentFace">
+        <canvas id="traceScreen" width="1120" height="630" aria-label="教学波形与读数"></canvas>
+        <small id="traceCaption"></small>
+      </div>
+      <div class="extraction">
+        <div class="captureLine"><b id="pathName"></b><span id="recordState"></span></div>
+        <p id="methodNote"></p>
+        <div id="integralStudy" hidden>
+          <div class="captureLine"><label for="cursor">拖动积分终点</label><output for="cursor" id="cursorTime"></output></div>
+          <input type="range" id="cursor" min="0" max="40" step="0.01" value="40" aria-label="积分终点，毫秒">
+          <div class="captureLine"><button id="atPeak">电压峰值处</button><button id="wholePulse">完整脉冲</button></div>
+        </div>
+        <div id="sampleReadings"></div>
+        <p id="captureCue"></p>
+        <div class="captureLine"><button id="replayCapture">▶ 回看本次放电</button><button id="otherMethod" hidden></button></div>
+      </div>
+    </div>
+  </article>
   <div class="telemetry">
     <article class="readout">
       <div class="bar"><b id="traceName">100 Ω 端电压</b><button id="zoom">放大前沿</button></div>
@@ -95,7 +130,7 @@
     <div class="line"><button id="save">导出练习 CSV</button><button id="clear">清空记录</button><small>仅本页保存，刷新前请导出。自动播放不会生成实测记录。</small></div>
     <div id="log" class="scroll"></div>
   </details>
-  <p class="notice">教学仿真 · 图 9、10、11 是电路图。仪器外形和台面位置为教学布局，剖开展示内部网络。高压试验应由有资质的人员依据受控规程在具备防护和联锁的设施中完成。不可据此搭建装置或判断产品合规。</p>
+  <p class="notice">教学仿真 · 图 9、10、11 是电路图。面板与布局为概念示意。高压采集需经适配的专用测量前端，切勿用普通探头或示波器地夹直连高压端。高压试验应由有资质的人员依据受控规程在具备防护和联锁的设施中完成。不可据此搭建装置或判断产品合规。</p>
 </section>
 <section hidden class="reading"><h1>条款与图解</h1><p>依据 IEC 60601-1 第 3.2 版（2020-08）FINAL VERSION 编写。页码为标准正文印刷页码。请结合适用专用标准、勘误和产品随附文件。</p>
 <div class="line"><button id="toLab">回到台架</button><a href="#verify">波形核对</a><a href="#refs">条款索引</a><a href="#examples">工程案例</a></div>
@@ -244,6 +279,8 @@ THE SOFTWARE.
 <script src="vendor/emc-atlas.js"></script>
 <script src="kit.js"></script>
 <script src="model.js"></script>
+<script src="instrument.js"></script>
+<script src="playback.js"></script>
 <script src="geometry.js"></script>
 <script src="scope-body.js"></script>
 <script src="generator.js"></script>

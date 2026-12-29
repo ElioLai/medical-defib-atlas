@@ -88,7 +88,7 @@ function waveChart(host) {
       '<g id="sweep" visibility="hidden"><path d="M0 18V150" stroke="#233c52" stroke-dasharray="4 3"/>' +
       '<circle r="5" fill="#ffc36a" stroke="#123849"/></g></svg>'
     host.innerHTML = svg
-    $('traceName').textContent = '100 Ω 端电压 · ' + (negative ? '负' : '正') + '极性'
+    $('traceName').textContent = '参考波形 · 100 Ω 端电压 · ' + (negative ? '负' : '正') + '极性'
     $('waveInfo').innerHTML =
       '<b style="color:#007369">绿色基准</b>　仅接 100 Ω，' +
       (energy ? '25 mH，串联共 11 Ω' : '500 µH，线圈按 5 Ω 示范') +
@@ -104,7 +104,7 @@ function waveChart(host) {
       (model
         ? '<br><b style="color:#ae4811">橙色虚线</b>　设备接入后，等效负载 100 Ω ∥ (400 Ω + ' + c.branch + ' Ω)。'
         : energy
-          ? '手填 E1、E2 不反推波形。'
+          ? '这里只列源模型基准。手填 E1、E2 不反推波形。'
           : '未建模被测设备内部耦合，Y1–Y2 峰值单独输入。')
     $('zoom').textContent = zoom ? '完整波形' : '放大前沿'
   }
@@ -116,7 +116,7 @@ function waveChart(host) {
     }
     const cursor = $('sweep')
     const show =
-      s.firing && s.part >= 0.08 && s.pulseTime <= duration && !(s.energy && !s.removed && c.branch === null)
+      s.firing && !s.transferring && s.pulseTime <= duration && !(s.energy && c.branch === null)
     cursor.setAttribute('visibility', show ? 'visible' : 'hidden')
     if (!show) return
     cursor.setAttribute('transform', 'translate(' + domain.x(s.pulseTime) + ' 0)')

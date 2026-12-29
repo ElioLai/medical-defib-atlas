@@ -230,12 +230,19 @@ verbose => {
             const c = Defib.normalize({ ...base, line, pe, target: unusedLine ? 'ecg' : 'base', unusedLine })
             const plan = Defib.timeline(c)
             const pulse = plan.rows.find(row => row.key === 'pulse')
-            inspect(Defib.snapshot(c, plan, pulse.start + 1.3), c)
+            const inspectAt = time => {
+              inspect(Defib.snapshot(c, plan, time), c)
+              if (fig === 11) {
+                const integrated = { ...c, method: 'integrated' }
+                inspect(Defib.snapshot(integrated, plan, time), integrated)
+              }
+            }
+            inspectAt(pulse.start + 1.3)
             if (fig === 11 && line === 0 && !shared) {
               const release = plan.rows.find(row => row.key === 'remove')
               for (let sample = 0; sample <= 20; sample++) {
                 const t = release.start + (release.end - release.start) * (0.14 + (0.48 * sample) / 20)
-                inspect(Defib.snapshot(c, plan, t), c)
+                inspectAt(t)
               }
             }
           }
