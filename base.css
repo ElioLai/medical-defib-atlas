@@ -1,0 +1,13 @@
+:root{--blue:#0064cc;--soft:#e7f1ff;--line:#e5e8ee;--grey:#606b7c;--ink:#1c2130;--alarm:#ff494c;font:15px "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f9}
+button,input,select{font:inherit;color:inherit;border:1px solid #ccd2dd;background:white;padding:9px 13px;border-radius:9px;max-width:100%}
+button,select{cursor:pointer}
+button:hover,a:hover{background:#f0f6ff;color:var(--blue)}
+button.on{background:var(--soft);color:var(--blue);font-weight:650;border-color:transparent}
+button.primary{background:var(--blue);color:white;border:0;min-width:100px}
+header,nav,strong,.toolbar,.bar,.row,.base{display:flex;align-items:center;gap:12px}
+header,.toolbar,.bar{justify-content:space-between;padding:0 2.4vw;border-bottom:1px solid var(--line);background:white}
+header{height:72px;position:sticky;top:0;z-index:5}
+header strong{gap:8px;white-space:nowrap}
+.appLogo{display:block;flex:none;width:44px;height:44px;background:#fff}

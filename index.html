@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Defib Atlas · 防除颤应用部分</title><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="lab.css">
+<header><strong><svg width="39" height="39" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#00796f"/><path d="M4 21H12L17 10L22 30L26 18L29 21H36" fill="none" stroke="white" stroke-width="2.6"/></svg>Defib Atlas</strong><nav><button class="on">互动实验室</button><button>条款与图解</button><button>随堂练习</button></nav><small>IEC 60601-1　3.2 ​ / ​ FV 2020</small></header>
+<main>
+<section>
+<div class="heading"><div><small>IEC 60601-1　 /　8.5.5　 /　防除颤应用部分</small><h1>防除颤试验原理</h1></div><button id="full">全屏演示</button></div>
+<div class="layout">
+<aside><small>实验项目</small><div id="modes"></div><hr><b>案例设备</b><p>Ⅰ 类网电源监护仪，非永久安装。ECG 为防除颤应用部分，含 RA、LA、LL 三个患者连接。</p><button id="guide">讲师提示</button><p id="hint" hidden></p></aside>
+<article><div class="stage"><div class="bar"><b id="figure"></b><div><button id="view">原理图</button> <button id="reset">复位视角</button></div></div><div id="scene"></div><div id="diagram" hidden></div><div id="caption"></div></div>
+<div class="plot"><div class="bar"><b>脉冲源参考波形</b><button id="zoom">放大前沿</button></div><div id="wave"></div><small id="waveInfo"></small></div></article>
+<aside id="panel"></aside></div>
+<div class="notice">仅供仿真教学　·　示例读数不代表实测结果。高压试验须由具备资质的人员按受控规程实施，场景省略防护设施与部分接线。</div>
+<details open><summary>本次演示记录 <span id="count"></span></summary><button id="save">导出练习 CSV</button> <button id="clear">清空记录</button><div id="log"></div></details>
+</section>
+<section hidden class="reading"><h1>条款与图解</h1><p>依据 IEC 60601-1 第 3.2 版（2020-08）FINAL VERSION 编写。页码为标准正文印刷页码。请结合适用专用标准、勘误和产品随附文件。</p>
+<div id="refs"></div>
+<h2>工程案例与波形解读</h2><p>以下是工程案例。示例数值与容差带用于解释现象，不能直接作为标准判据。文末可查阅 MEDTEQ 原文。</p>
+<div class="gallery">
+<figure><h3>01　为什么导联线会影响试验？</h3>沿输入找串联限流元件和钳位支路。钳位保护前端，过低的支路阻抗也可能分走除颤能量。换线可能同时改变保护和信号质量。隔离屏障还要考虑跨接电容的瞬态耦合。</figure>
+<figure><h3>02　多参数监护仪</h3>逐项列出应用部分、功能与连接。只使用 ECG 时，未用的 IBP 接口仍可能被操作者触及。先查制造商如何划分应用部分，再列施加点和观察点。</figure>
+<figure><h3>03　充电电压与峰值</h3>32 µF 电容充至 5 kV 时储能为 400 J。电感、串联电阻及负载改变脉冲，简化模型的负载峰值约 4.72 kV。储能也不能替代图 11 的 E2。</figure>
+<figure><h3>04　放大前沿</h3>在上升段取峰值的 30% 和 90%，两交点相差约 9 µs。回实验室切换至图 11，对比 25 mH 下约 176 µs 的前沿。</figure>
+<figure><h3>05　能量取决于整段波形</h3>对无感 100 Ω 负载的电压平方除以电阻，再按时间积分。即使两条曲线峰值接近，持续时间不同也会改变能量。负极性同样产生正能量。</figure>
+<figure><h3>06　观察衰减段</h3>比较标称曲线和参数变化后的尾部。核对实际负载、线圈直流电阻及测量链的影响，不能单凭一个峰值确认设备校准有效。</figure>
+<figure><h3>07　检查时间分辨率</h3>若尾部相近而上升段差异大，先核查带宽、采样间隔和探头响应。Y1–Y2 来自独立测量网络，与这里的源波形读数分开记录。</figure>
+<figure><h3>08　比较两种网络</h3>图 11 的电感和串联电阻条件不同。评估能量比时要保持同一极性下两次测量条件可比，记录附件和负载。恢复检查另看基本安全和基本性能。</figure></div>
+<p><a href="https://www.medteq.net/article/iec-60601-1-defibrillator-protection-design-test">MEDTEQ 在线来源</a>　·　<a href="https://webstore.iec.ch/en/publication/67497">IEC 版本信息</a></p>
+<details><summary>资产与许可</summary>学习资料参考 MEDTEQ 原文，不含原图或标准全文。复用 Alarm Atlas 的模型工具和基础样式，以及 <a href="https://github.com/ElioLai/medical-emc-atlas/tree/949a87e29259a1c9e5bf2ca5e97e0b5057fcabd5">Medical EMC Atlas</a> 的工作台、外壳与心电显示资产。<pre>MIT License with Commons Clause License Condition v1.0
+
+The MIT License below is subject to the Commons Clause condition that follows.
+Third-party materials remain subject to their respective licenses.
+
+MIT License
+
+Copyright (c) 2026 Medical Defib Atlas contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+“Commons Clause” License Condition v1.0
+
+The Software is provided to you by the Licensor under the License, as defined below, subject to the following condition.
+
+Without limiting other conditions in the License, the grant of rights under the License will not include, and the License does not grant to you, the right to Sell the Software.
+
+For purposes of the foregoing, “Sell” means practicing any or all of the rights granted to you under the License to provide to third parties, for a fee or other consideration (including without limitation fees for hosting or consulting/ support services related to the Software), a product or service whose value derives, entirely or substantially, from the functionality of the Software. Any license notice or attribution required by the License must also include this Commons Clause License Condition notice.
+
+Software: Medical Defib Atlas (https://github.com/ElioLai/medical-defib-atlas)
+License: MIT License
+Licensor: Medical Defib Atlas contributors
+
+
+MIT License with Commons Clause License Condition v1.0
+
+The MIT License below is subject to the Commons Clause condition that follows.
+Third-party materials remain subject to their respective licenses.
+
+MIT License
+
+Copyright (c) 2026 Medical Alarm Atlas contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+“Commons Clause” License Condition v1.0
+
+The Software is provided to you by the Licensor under the License, as defined below, subject to the following condition.
+
+Without limiting other conditions in the License, the grant of rights under the License will not include, and the License does not grant to you, the right to Sell the Software.
+
+For purposes of the foregoing, “Sell” means practicing any or all of the rights granted to you under the License to provide to third parties, for a fee or other consideration (including without limitation fees for hosting or consulting/ support services related to the Software), a product or service whose value derives, entirely or substantially, from the functionality of the Software. Any license notice or attribution required by the License must also include this Commons Clause License Condition notice.
+
+Software: Medical Alarm Atlas (https://github.com/ElioLai/medical-alarm-atlas)
+License: MIT License
+Licensor: Medical Alarm Atlas contributors
+
+
+MIT License
+
+Copyright (c) 2026 Medical EMC Atlas contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+</pre></details></section>
+<section hidden class="reading"><h1>随堂练习</h1><p id="score"></p><div id="questions"></div><button id="retry">重新练习</button></section></main>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/emc-atlas.js"></script>
+<script src="kit.js"></script>
+<script src="scene.js"></script>
+<script src="course.js"></script></html>
