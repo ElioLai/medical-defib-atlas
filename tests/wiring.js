@@ -59,7 +59,7 @@
             check(terminal(cable, t).distanceTo(pin) > 0.05, 'External FE connected')
           }
       detector.forEach((p, i) => closeTo(only(['Y1', 'R', 'Y2'][i]), 0, p))
-      closeTo(only('测量参考 R'), 1, earth.ref)
+      closeTo(only('测量参考 R'), 1, earth.detectorRef)
       const tap = s.selected === 'ecg' ? 'ibp' : s.selected
       const selected = only(tap)
       const end =
@@ -76,7 +76,27 @@
         'More than one point selected'
       )
     }
-    if (!s.removed) closeTo(only('施加支路'), 0, generator.out)
+    if (!s.removed) {
+      closeTo(only('施加支路'), 0, generator.out)
+      // All visible take-offs must still land on their own jacks even when
+      // not selected. In Fig. 11 they share a return, not a single socket.
+      for (const id of ['foil', 'in', 'out', 'unused', 'temp', 'metal', 'shell', 'base']) {
+        const lead = only(id)
+        const connector = Math.max(...s.active, ...s.grounded)
+        const source = id === 'shell' ? monitor.connectorShells[connector] : monitor.points[id]
+        closeTo(lead, 0, source)
+        closeTo(lead, 1, k.anchors['tap-' + id])
+      }
+      if (c.fig === 9 && c.shared) {
+        const pin = c.line === 3 ? monitor.points.ecg[c.unusedLine] : monitor.points.ibp
+        closeTo(only('ibp'), 0, pin)
+        closeTo(only('ibp'), 1, k.anchors['tap-ibp'])
+      } else check(!named('ibp').length, 'Unused function lead attached')
+      if (!s.energy && !c.pe) {
+        closeTo(only('pe'), 0, earth.pe)
+        closeTo(only('pe'), 1, k.anchors['tap-pe'])
+      } else check(!named('pe').length, 'Unexpected PE measurement lead')
+    }
     Defib.leads.forEach((id, i) => {
       const name = '患者线 ' + id
       if (s.active.includes(i) || s.grounded.includes(i)) {

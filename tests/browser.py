@@ -243,6 +243,10 @@ def run(browser, fallback=False):
             checked = tab.evaluate(wiring)
             assert checked == (185+7)*2, checked
             print("PASS – Three.js leads and measurement endpoints in",checked,"pulse configurations")
+            clearance = Path(__file__).with_name("clearance.js").read_text("utf8")
+            report = tab.evaluate(clearance, False)
+            assert report["poses"] >= 52, report
+            print("PASS – Three.js wire spacing and plug travel in", report["poses"], "poses")
             check_app(tab)
     finally:
         if errors:print("PAGE ERRORS",errors)

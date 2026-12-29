@@ -25,7 +25,7 @@ function buildDetector(k, monitor, earth) {
     movable,
     alloy
   } = k
-  const panel = focus(pcb('测量与选点', [-0.016, 0.078, -0.086], 0.838, 0.618, 0.494), 'network')
+  const panel = focus(pcb('测量与选点', [0.01, 0.078, -0.086], 0.838, 0.618, 0.494), 'network')
   k.mark('detector', panel, [0.14, 0.576, 0.008])
   k.mark('cross', panel, [0.068, 0.304, 0.024])
   k.mark('input', panel, [-0.084, 0.387, 0.016])
@@ -38,17 +38,19 @@ function buildDetector(k, monitor, earth) {
   const groundStrip = group(panel, '能量试验汇接')
   const measure = color.measure,
     ref = color.ref
+  // Physical socket order follows the harness from the top of the monitor
+  // down to the table. Conditions and electrical connections use stable IDs.
   const taps = [
-    ['base', '底部箔'],
     ['foil', '外壳箔'],
-    ['metal', '金属件'],
-    ['shell', '连接器'],
     ['in', 'SIP'],
     ['out', 'SOP'],
-    ['temp', 'TEMP'],
     ['unused', '未用口'],
-    ['pe', 'PE 侧'],
-    ['ibp', 'IBP']
+    ['temp', 'TEMP'],
+    ['metal', '金属件'],
+    ['shell', '连接器'],
+    ['base', '底部箔'],
+    ['ibp', 'IBP'],
+    ['pe', 'PE 侧']
   ]
   const title = label(selector, '逐点选测', [-0.266, 0.578, 0.006], 0.196, 0.039, '#104f50')
   label(detector, 'Y1 − Y2', [0.139, 0.577, 0.006], 0.34, 0.044, '#fff', '#105866')
@@ -164,13 +166,18 @@ function buildDetector(k, monitor, earth) {
     root,
     [
       world(panel, returnPost),
-      [-0.121, 0.198, -0.101],
-      [-0.151, 0.128, -0.073],
-      [-0.205, 0.026, 0.061],
-      [-0.443, 0.012, 0.111],
-      [-0.54, 0.052, 0.433],
-      [-0.536, 0.133, 0.587],
-      earth.ref
+      [-0.074, 0.21, -0.09],
+      [-0.105, 0.146, -0.05],
+      [-0.175, 0.03, -0.012],
+      [-0.243, 0.012, 0.001],
+      [-0.38, 0.011, 0.023],
+      [-0.495, 0.012, 0.073],
+      [-0.54, 0.012, 0.165],
+      [-0.54, 0.062, 0.26],
+      [-0.541, 0.121, 0.412],
+      [-0.561, 0.153, 0.485],
+      [-0.62, 0.151, 0.528],
+      earth.detectorRef
     ],
     ref,
     0.0032,
@@ -204,10 +211,18 @@ function buildDetector(k, monitor, earth) {
     root,
     [
       world(panel, strapEnd),
-      [-0.191, 0.097, -0.004],
-      [-0.288, 0.021, 0.067],
-      [-0.563, 0.014, 0.131],
-      [-0.707, 0.216, 0.235],
+      [-0.131, 0.17, -0.061],
+      [-0.141, 0.112, -0.024],
+      [-0.185, 0.029, 0.017],
+      [-0.25, 0.014, 0.03],
+      [-0.42, 0.014, 0.065],
+      [-0.642, 0.017, 0.09],
+      [-0.72, 0.053, 0.131],
+      [-0.789, 0.127, 0.187],
+      [-0.825, 0.185, 0.259],
+      [-0.827, 0.201, 0.333],
+      [-0.787, 0.186, 0.403],
+      [-0.739, 0.165, 0.444],
       earth.bond
     ],
     ref,
@@ -221,7 +236,7 @@ function buildDetector(k, monitor, earth) {
     const jack = world(row, post(row, [-0.378, 0], measure, 0.008))
     k.anchors['tap-' + id] = jack
     const tag = label(row, text, [-0.271, 0, 0.007], 0.129, 0.031)
-    const altTag = i === 9 ? label(row, 'ECG', [-0.271, 0, 0.007], 0.11, 0.03) : null
+    const altTag = id === 'ibp' ? label(row, 'ECG', [-0.271, 0, 0.007], 0.11, 0.03) : null
     const lamp = k.ball(row, [-0.18, 0, 0.011], 0.009, new T.MeshBasicMaterial())
     const patch = group(row, '触点 ' + id)
     const trackY = 0.387 - (0.518 - i * 0.049)
@@ -249,26 +264,14 @@ function buildDetector(k, monitor, earth) {
       0.002
     )
     const sources =
-      i === 9 ? [monitor.points.ibp, ...monitor.points.ecg] : [id === 'pe' ? earth.pe : monitor.points[id]]
-    const wires = sources.map((start, j) => {
-      // Separate tails enter a loom at the side of the monitor. The selected
-      // wire remains visible end-to-end. Unused lines don't join the bus.
-      const top = ['foil', 'in', 'out', 'temp', 'unused'].includes(id)
-      const mid = top
-        ? [start[0] + 0.02, 0.516 + i * 0.004, start[2] + 0.014]
-        : id === 'pe'
-          ? [-0.659, 0.25, 0.251]
-          : [start[0] + 0.04, start[1] + 0.025, start[2] + 0.035]
-      let path = [
-        start,
-        mid,
-        [-0.451 + i * 0.004, jack[1] + 0.03, jack[2] + 0.095],
-        [jack[0] - 0.015, jack[1] + 0.016, jack[2] + 0.052],
-        jack
-      ]
-      if (id === 'shell' || i === 9) path.splice(2, 0, [-0.515, 0.114, 0.137 + j * 0.01])
-      if (id === 'pe') path.splice(2, 0, [-0.436, 0.187, 0.132])
-      const wire = connect(probes, path, 0x4d7780, 0.0036, id)
+      id === 'ibp'
+        ? [monitor.points.ibp, ...monitor.points.ecg]
+        : id === 'shell'
+          ? monitor.connectorShells.slice(2)
+          : [id === 'pe' ? earth.pe : monitor.points[id]]
+    const wires = sources.map(start => {
+      const path = probeRoute(id, start, jack)
+      const wire = connect(probes, path, 0x4d7780, 0.0032, id)
       wire.material = wire.material.clone()
       k.action(wire, 'point', id)
       return { wire, flash: highlight(probes, wire, 0x7af9de) }
@@ -307,8 +310,10 @@ function buildDetector(k, monitor, earth) {
       patch.visible = pick
       short.visible = s.energy
       lamp.material.color.set(on ? 0x00d0a4 : 0x71848f)
+      const leadIndex =
+        id === 'shell' ? Number(monitor.points.shell === monitor.connectorShells[3]) : ecg ? c.unusedLine + 1 : 0
       wires.forEach(({ wire, flash }, j) => {
-        wire.visible = row.visible && j === (ecg ? c.unusedLine + 1 : 0)
+        wire.visible = row.visible && j === leadIndex
         wire.material.color.set(s.energy ? ref : pick ? 0x008672 : 0x647985)
         wire.material.emissive.setHex(pick ? 0x005747 : 0)
         const inspect = s.key === 'route' && on
@@ -317,4 +322,120 @@ function buildDetector(k, monitor, earth) {
     }
   })
   return terminals
+}
+
+// Control points are in bench coordinates. Top wires leave each socket
+// vertically, then turn in separate height and depth lanes. Lower connections
+// approach from the front, clear of the patient lead sockets and base clip.
+function probeRoute(id, start, jack) {
+  const [x, y, z] = start
+  const [tx, ty, tz] = jack
+  const tail = [
+    [tx - 0.044, ty + 0.014, tz + 0.03],
+    [tx - 0.016, ty + 0.014, tz + 0.027],
+    [tx, ty + 0.008, tz + 0.016],
+    jack
+  ]
+  let bends
+  switch (id) {
+    case 'foil':
+      bends = [
+        [x, 0.504, z],
+        [x + 0.008, 0.548, -0.277],
+        [-0.785, 0.563, -0.337],
+        [-0.624, 0.553, -0.347],
+        [-0.5, 0.558, -0.324],
+        [-0.449, 0.555, -0.298]
+      ]
+      break
+    case 'in':
+      bends = [
+        [x, 0.495, z],
+        [x + 0.017, 0.526, -0.326],
+        [-0.7, 0.53, -0.327],
+        [-0.564, 0.524, -0.31],
+        [-0.452, 0.518, -0.272]
+      ]
+      break
+    case 'out':
+      bends = [
+        [x, 0.492, z],
+        [x + 0.019, 0.509, -0.301],
+        [-0.602, 0.504, -0.299],
+        [-0.51, 0.492, -0.28],
+        [-0.452, 0.473, -0.248]
+      ]
+      break
+    case 'unused':
+      bends = [
+        [x, 0.488, z],
+        [x + 0.022, 0.49, -0.253],
+        [-0.517, 0.483, -0.25],
+        [-0.48, 0.457, -0.236],
+        [-0.447, 0.43, -0.22]
+      ]
+      break
+    case 'temp':
+      bends = [
+        [x, 0.503, z],
+        [x + 0.016, 0.508, z],
+        [-0.501, 0.473, -0.183],
+        [-0.477, 0.411, -0.184],
+        [-0.446, 0.388, -0.192]
+      ]
+      break
+    case 'metal':
+      bends = [
+        [x, y, z + 0.017],
+        [x + 0.018, 0.232, -0.093],
+        [-0.49, 0.288, -0.139],
+        [-0.45, 0.334, -0.17]
+      ]
+      break
+    case 'shell':
+      bends = [
+        [x, 0.088, z + 0.009],
+        [x + 0.019, 0.094, -0.096],
+        [x + 0.065, 0.099, -0.084],
+        [-0.546, 0.111, -0.082],
+        [-0.486, 0.204, -0.099],
+        [-0.446, 0.281, -0.146]
+      ]
+      break
+    case 'base':
+      bends = [
+        [x, 0.033, z],
+        [x - 0.012, 0.071, -0.062],
+        [-0.47, 0.126, -0.078],
+        [-0.457, 0.209, -0.111],
+        [-0.438, 0.246, -0.125]
+      ]
+      break
+    case 'ibp':
+      bends = [
+        [x, y, z + 0.024],
+        [x + 0.022, 0.091, -0.074],
+        [x + 0.059, 0.092, -0.064],
+        [-0.523, 0.094, -0.061],
+        [-0.445, 0.146, -0.062],
+        [-0.43, 0.193, -0.098]
+      ]
+      break
+    case 'pe':
+      bends = [
+        [x, y + 0.039, z + 0.006],
+        [-0.785, 0.225, 0.336],
+        [-0.745, 0.214, 0.241],
+        [-0.711, 0.085, 0.183],
+        [-0.679, 0.023, 0.127],
+        [-0.587, 0.017, 0.072],
+        [-0.469, 0.025, 0.01],
+        [-0.423, 0.089, -0.051],
+        [-0.425, 0.153, -0.075]
+      ]
+      break
+    default:
+      throw new Error('No probe route for ' + id)
+  }
+  return [start, ...bends, ...tail]
 }

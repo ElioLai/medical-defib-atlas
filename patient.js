@@ -27,7 +27,7 @@ function buildMonitor(k) {
     gold,
     movable
   } = k
-  const unit = focus(group(root, 'ECG 监护仪', [-0.754, 0, -0.26]), 'monitor')
+  const unit = focus(group(root, 'ECG 监护仪', [-0.802, 0, -0.27]), 'monitor')
   const foil = paint(0xa2bbcd, 0.32, 0.4)
   const clipMetal = paint(0xbb7837, 0.47, 0.34)
   const base = focus(block(unit, [0, 0.0009, 0.026], [0.74, 0.0018, 0.536], foil, 0, '底部金属箔'), 'pickup')
@@ -54,16 +54,22 @@ function buildMonitor(k) {
     block(unit, [0.251, 0.32 - i * 0.045, 0.143], [0.035, 0.022, 0.011], i === 0 ? 0x138a88 : steel, 0.004)
   const leds = focus(group(unit, '患者连接'), 'leads')
   const leads = [],
+    connectorShells = [],
     plugs = []
   for (let i = 0; i < 4; i++) {
     const x = -0.19 + i * 0.117
     const port = k.action(group(leds, Defib.leads[i]), 'lead', i)
     const tip = jack(port, [x, 0.066, 0.139], [0, 0, 1], i === 3 ? color.measure : color.slate, true)
+    // Place the observation clip on an actual plugged connector.
+    const collar = group(port, '连接器外壳夹')
+    bar(collar, [x, 0.066, 0.153], [x, 0.066, 0.161], 0.0125, clipMetal)
+    block(collar, [x, 0.079, 0.157], [0.014, 0.008, 0.013], color.measure, 0.002)
+    connectorShells.push(world(unit, [x, 0.083, 0.157]))
     const empty = k.action(group(leds, '备用空座'), 'lead', i)
     jack(empty, [x, 0.066, 0.139], [0, 0, 1], color.slate, false)
     label(leds, Defib.leads[i], [x, 0.099, 0.153], 0.074, 0.024, '#eef9fb', '#1a3b51')
     leads.push(world(unit, tip))
-    plugs.push({ port, empty })
+    plugs.push({ port, empty, collar })
   }
   const points = {}
   function clip(key, p, angle = 0) {
@@ -105,30 +111,35 @@ function buildMonitor(k) {
       bar(pad, [0, 0.014, 0.011], [0, 0, 0.011], 0.003, alloy)
     }
   }
-  socket('in', 0.019, -0.022, 'SIP')
-  socket('out', 0.108, -0.022, 'SOP')
-  socket('unused', 0.202, -0.022, 'AUX')
+  socket('in', 0.019, -0.05, 'SIP')
+  socket('out', 0.108, -0.027, 'SOP')
+  socket('unused', 0.202, -0.004, 'AUX')
   const metal = k.action(group(bus, '可触及金属件'), 'point', 'metal')
   block(metal, [0.239, 0.298, 0.139], [0.05, 0.106, 0.01], alloy, 0.004)
   bar(metal, [0.245, 0.191, 0.138], [0.245, 0.191, 0.152], 0.023, alloy)
   points.metal = world(bus, [0.245, 0.191, 0.153])
-  points.shell = world(unit, [-0.19, 0.078, 0.154])
-  // TEMP is a separate applied part. The band is the foil on its insulating surface.
+  points.shell = connectorShells[2]
+  // The insulated probe sits entirely on the front part of the top cover.
+  // Its own cable enters a dedicated socket in front of the I/O row.
   const temp = k.action(group(bus, 'TEMP 绝缘探头'), 'point', 'temp')
-  bar(temp, [0.215, 0.469, 0.075], [0.333, 0.469, 0.075], 0.016, color.ivory)
-  bar(temp, [0.275, 0.469, 0.075], [0.333, 0.469, 0.075], 0.017, foil)
+  bar(temp, [0.127, 0.474, 0.087], [0.258, 0.474, 0.087], 0.016, color.ivory)
+  bar(temp, [0.203, 0.474, 0.087], [0.258, 0.474, 0.087], 0.017, foil)
+  bar(temp, [0.027, 0.453, 0.087], [0.027, 0.464, 0.087], 0.011, rubber)
   connect(
     temp,
     [
-      [0.214, 0.469, 0.075],
-      [0.183, 0.473, 0.102],
-      [0.125, 0.463, 0.105],
-      [0.125, 0.455, 0.086]
+      [0.127, 0.474, 0.087],
+      [0.105, 0.475, 0.087],
+      [0.068, 0.486, 0.091],
+      [0.039, 0.484, 0.089],
+      [0.027, 0.474, 0.087],
+      [0.027, 0.464, 0.087]
     ],
     rubber,
-    0.004
+    0.0036,
+    'TEMP 探头电缆'
   )
-  points.temp = world(temp, [0.32, 0.484, 0.075])
+  points.temp = world(temp, [0.244, 0.491, 0.087])
   points.ibp = world(unit, [0.161, 0.066, 0.151])
   points.ecg = leads.slice(0, 3).map((_, i) => world(unit, [-0.19 + 0.117 * i, 0.066, 0.151]))
   for (const [key, tip] of Object.entries(points)) {
@@ -152,7 +163,11 @@ function buildMonitor(k) {
   label(patientNode, 'AP', [0, 0.035, 0.006], 0.052, 0.029)
   movable.push((s, c) => {
     patientNode.visible = s.energy && !s.removed
-    plugs.forEach(({ port, empty }, i) => {
+    const connected = Math.max(...s.active, ...s.grounded)
+    points.shell = connectorShells[connected] || connectorShells[2]
+    k.anchors['probe-shell'] = points.shell
+    plugs.forEach(({ port, empty, collar }, i) => {
+      collar.visible = i === connected
       port.visible = !s.removed && (s.active.includes(i) || s.grounded.includes(i))
       empty.visible = !port.visible
     })
@@ -167,7 +182,7 @@ function buildMonitor(k) {
     const flash = alarm && tick % 20 < 10
     lamp.material.color.set(flash ? 0xffdb35 : phase === 'fault' ? 0xce703c : 0x77959a)
   })
-  return { leads, points, terminals }
+  return { leads, points, terminals, connectorShells }
 }
 function drawPatientScreen(ctx, w, h, { phase, tick, alarm }) {
   const idle = phase === 'idle',

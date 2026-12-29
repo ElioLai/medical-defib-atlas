@@ -110,7 +110,9 @@ function createModelKit(root) {
 
   function route(parent, points, r, jacket = 'coax', name = 'signal lead') {
     const curve = new T.CatmullRomCurve3(points.map((p) => vec(...p)))
-    const count = Math.max(28, points.length * 7)
+    // TubeGeometry samples by arc length. Keep long leads smooth at the
+    // same small-radius bends as the short leads beside them.
+    const count = Math.max(32, points.length * 8, Math.ceil(curve.getLength() / 0.008))
     const wire =
       typeof jacket === 'string'
         ? assets.cable(curve, count, r, jacket)

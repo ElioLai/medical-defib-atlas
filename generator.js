@@ -270,9 +270,10 @@ function buildGenerator(k) {
       [-0.163, point[1], 0.046],
       [-0.236, y, 0.029],
       [-0.358, y, 0.022],
-      [-0.406, y, 0.025],
-      [-0.428 - i * 0.014, y + 0.07, 0.023],
-      [-0.428 - i * 0.014, 0.71, 0.016]
+      [-0.392 - i * 0.014, y + 0.012, 0.021],
+      [-0.392 - i * 0.014, y + 0.069, 0.017],
+      [-0.392 - i * 0.014, 0.63, 0.017],
+      [-0.392 - i * 0.014, 0.71, 0.016]
     ].map(p => world(deck, p))
   })
   return { out: world(deck, out), earth: world(deck, earth), sensePaths }
@@ -310,9 +311,10 @@ function buildLeads(k, source, monitor) {
     [
       source.out,
       [0.424, 0.354, 0.26],
-      [0.365, 0.32, 0.279],
-      [0.355, 0.23, 0.36],
-      [0.327, 0.167, 0.443],
+      [0.33, 0.331, 0.3],
+      [0.311, 0.26, 0.376],
+      [0.309, 0.203, 0.441],
+      [0.282, 0.175, 0.473],
       world(board, output)
     ],
     color.hot,
@@ -324,7 +326,7 @@ function buildLeads(k, source, monitor) {
   k.bar(plug, [0, 0, -0.008], [0, 0, 0.007], 0.005, k.gold)
   k.bar(plug, [0, 0, 0.007], [0, 0, 0.026], 0.01, color.hot)
   const feedLight = highlight(link, feed)
-  const path = feed.geometry.parameters.path
+  const { path, tubularSegments, radius, radialSegments } = feed.geometry.parameters
   const home = path.points.map(v => v.clone())
   let raised = 0
   function withdraw(amount) {
@@ -337,19 +339,27 @@ function buildLeads(k, source, monitor) {
     plug.position.y += 0.053 * lift - 0.067 * move
     plug.position.z += 0.034 * lift + 0.078 * move
     path.points[0].copy(plug.position)
-    path.points[1].copy(plug.position).add(new k.T.Vector3(-0.014, 0.035, 0.023))
+    path.points[1].copy(home[1]).add(plug.position).sub(home[0])
     path.points[2].copy(home[2])
     path.points[2].z += move * 0.094
     path.updateArcLengths()
     const old = feed.geometry
-    feed.geometry = new k.T.TubeGeometry(path, 42, 0.006, 10)
+    feed.geometry = new k.T.TubeGeometry(path, tubularSegments, radius, radialSegments)
     old.dispose()
   }
   connect(
     root,
-    [source.earth, [0.385, 0.121, 0.584], [0.335, 0.116, 0.586], world(board, reference)],
+    [
+      source.earth,
+      [0.476, 0.155, 0.581],
+      [0.399, 0.162, 0.59],
+      [0.296, 0.145, 0.599],
+      [0.255, 0.127, 0.6],
+      world(board, reference)
+    ],
     color.ref,
-    0.005
+    0.005,
+    '发生器参考地'
   )
   label(board, 'VT', [0.35, 0.25, 0.006], 0.072, 0.029, '#9e3619')
   label(board, 'REF', [0.331, 0.038, 0.006], 0.09, 0.029, '#1b6647')
@@ -416,15 +426,19 @@ function buildLeads(k, source, monitor) {
     )
     const from = monitor.leads[i],
       to = world(board, p1)
+    // Stagger the first bend and arc height so each patient lead is traceable
+    // past the next socket, including IBP in the four-lead exercise.
     const wire = connect(
       live,
       [
         from,
-        [from[0], 0.042, 0.019],
-        [from[0] + 0.067, 0.025, 0.194 - i * 0.047],
-        [to[0] - 0.182, 0.036, 0.204 - i * 0.045],
-        [to[0] - 0.076, 0.19, 0.181 - i * 0.04],
-        [to[0] - 0.015, 0.252, 0.25],
+        [from[0], 0.066, -0.035 - 0.011 * i],
+        [from[0] + 0.032, 0.077 + 0.003 * i, -0.003 - 0.012 * i],
+        [from[0] * 0.74 + to[0] * 0.26, 0.105 + 0.011 * i, 0.058 - 0.01 * i],
+        [from[0] * 0.42 + to[0] * 0.58, 0.146 + 0.014 * i, 0.135 - 0.006 * i],
+        [to[0] - 0.077, 0.185 + 0.012 * i, 0.193],
+        [to[0] - 0.022, 0.211 + 0.007 * i, 0.231],
+        [to[0] - 0.004, 0.218 + 0.002 * i, 0.27],
         to
       ],
       color.hot,

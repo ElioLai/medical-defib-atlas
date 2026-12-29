@@ -61,7 +61,7 @@ function rigGuides(host, anchors) {
     if (key === 'earth' && !off) {
       if (e) {
         add('ap-earth', '患者电路地', 'left', 0.74, refs)
-        add('bond', '规定部位汇接', 'right', 0.69, refs)
+        add('bond', '规定部位汇接', 'right', 0.453, refs)
       } else {
         add('open', '机侧 FE 端悬空', 'left', 0.235, pe)
         add('supply', 'L / N 保持接网', 'left', 0.69)

@@ -27,7 +27,19 @@ function buildEarth(k, monitor, bank) {
   const off = group(board, '图 11 接地示意')
   const refNode = post(board, [0.273, 0.07], color.ref)
   const output = post(ac, [0.046, 0.29], color.measure)
+  // Land both leads on fixed lugs beside the moving switch, clear of its sweep.
   const entry = [-0.065, 0.29]
+  const peLug = post(ac, [-0.125, 0.29], color.earth, 0.009)
+  const pickLug = post(ac, [0.101, 0.29], color.measure, 0.009)
+  trace(ac, [[-0.125, 0.29], entry], color.earth)
+  trace(
+    ac,
+    [
+      [0.046, 0.29],
+      [0.101, 0.29]
+    ],
+    color.measure
+  )
   const earthContact = [-0.065, 0.179]
   post(ac, entry, color.earth, 0.012)
   post(ac, earthContact, color.ref)
@@ -43,9 +55,27 @@ function buildEarth(k, monitor, bank) {
   ground(board, 0.057, 0.054)
   label(board, 'REF', [0.157, 0.035, 0.007], 0.106, 0.03, '#13623f')
   const reference = world(board, refNode)
+  // Two separate jacks on the same REF bar keep the return leads distinct.
+  const detectorRef = world(board, post(ac, [0.273, 0.152], color.ref, 0.008))
+  trace(
+    ac,
+    [
+      [0.273, 0.152],
+      [0.273, 0.07]
+    ],
+    color.ref
+  )
+
   connect(
     root,
-    [reference, [-0.551, 0.12, 0.598], [-0.477, 0.111, 0.594], bank.ref],
+    [
+      reference,
+      [-0.619, 0.108, 0.615],
+      [-0.549, 0.129, 0.615],
+      [-0.457, 0.131, 0.61],
+      [-0.415, 0.116, 0.6],
+      bank.ref
+    ],
     color.ref,
     0.0047,
     '试验参考地'
@@ -67,11 +97,14 @@ function buildEarth(k, monitor, bank) {
   const pe = monitor.terminals.PE
   peCord(wiring, [
     pe,
-    [-1.13, 0.145, pe[2]],
-    [-1.14, 0.064, 0.068],
-    [-1.113, 0.17, 0.203],
-    [-1.037, 0.214, 0.297],
-    world(board, [...entry, 0.016])
+    [-1.145, 0.162, pe[2]],
+    [-1.161, 0.127, -0.122],
+    [-1.136, 0.062, 0.044],
+    [-1.102, 0.087, 0.149],
+    [-1.067, 0.205, 0.269],
+    [-1.033, 0.191, 0.372],
+    [-1.027, 0.163, 0.394],
+    world(board, peLug)
   ])
   block(ac, [-0.226, 0.189, 0.009], [0.145, 0.255, 0.012], 0x28445b, 0.006)
   label(ac, 'AC', [-0.228, 0.213, 0.016], 0.084, 0.037, '#ffe6a0')
@@ -91,6 +124,7 @@ function buildEarth(k, monitor, bank) {
         [x, 0.055, 0.08],
         [x, 0.197, 0.205],
         [x + 0.029, 0.223, 0.314],
+        [-1.162 + i * 0.068, 0.193, 0.392],
         world(board, end)
       ],
       shade,
@@ -139,11 +173,21 @@ function buildEarth(k, monitor, bank) {
       ],
       color.ref
     )
-    label(off, caption, [x, 0.287, 0.007], 0.15, 0.037)
+    label(off, caption, [x + (key === 'PE' ? 0.054 : 0.081), 0.169, 0.007], key === 'PE' ? 0.079 : 0.14, 0.037)
   }
   connect(
     groundLead,
-    [monitor.terminals.PE, [-1.15, 0.128, -0.156], [-1.168, 0.028, 0.164], [-1.158, 0.215, 0.3], ends.PE],
+    [
+      monitor.terminals.PE,
+      [-1.157, 0.153, -0.215],
+      [-1.192, 0.068, 0.018],
+      [-1.205, 0.113, 0.122],
+      [-1.209, 0.182, 0.213],
+      [-1.197, 0.203, 0.31],
+      [-1.174, 0.191, 0.389],
+      [-1.131, 0.167, 0.444],
+      ends.PE
+    ],
     color.ref,
     0.0052,
     '机壳接地'
@@ -152,17 +196,27 @@ function buildEarth(k, monitor, bank) {
     groundLead,
     [
       monitor.terminals.circuit,
-      [-0.4, 0.06, 0.006],
-      [-0.54, 0.015, 0.169],
-      [-0.916, 0.021, 0.19],
-      [-0.948, 0.205, 0.312],
+      [-0.477, 0.12, -0.222],
+      [-0.464, 0.092, -0.222],
+      [-0.482, 0.032, -0.181],
+      [-0.51, 0.014, -0.105],
+      [-0.552, 0.012, -0.014],
+      [-0.58, 0.011, 0.032],
+      [-0.741, 0.01, 0.054],
+      [-0.843, 0.043, 0.078],
+      [-0.927, 0.089, 0.125],
+      [-0.993, 0.152, 0.194],
+      [-1.034, 0.196, 0.275],
+      [-1.043, 0.206, 0.354],
+      [-1.013, 0.189, 0.405],
+      [-0.969, 0.165, 0.444],
       ends.circuit
     ],
     color.ref,
     0.0043,
     '患者电路地'
   )
-  label(off, '图 11  ·  接地汇接', [0, 0.355, 0.006], 0.476, 0.04, '#135f4a')
+  label(off, '图 11  ·  接地汇接', [-0.161, 0.036, 0.007], 0.275, 0.034, '#e1fffa', '#185a53')
   const removed = label(board, 'E2  ·  设备支路移除', [0, 0.24, 0.005], 0.58, 0.057, '#fff', '#48627b')
   movable.push((s, c) => {
     ac.visible = wiring.visible = !s.energy
@@ -172,5 +226,5 @@ function buildEarth(k, monitor, bank) {
     stateLabel[0].visible = c.pe
     stateLabel[1].visible = !c.pe
   })
-  return { pe: world(board, output), ref: reference, bond: ends.all }
+  return { pe: world(board, pickLug), ref: reference, detectorRef, bond: ends.all }
 }
