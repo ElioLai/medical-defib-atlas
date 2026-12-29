@@ -1,131 +1,241 @@
-// One clock drives both the 3D rig and the teaching overlays, including when seeking.
-function createPlayer(){
- const duration=18, stepTime=duration/4
- let time=0,frame=0,last=0,steps=[]
- const clamp=x=>Math.min(1,Math.max(0,x))
- const play=$('play'),seek=$('seek'),stepsBox=$('steps')
- let series=false
- function stopSeries(){
-   series=false
-   $('all').textContent='三项连播'
-   $('all').setAttribute('aria-pressed','false')
- }
- $('all').onclick=()=>{
-   if(series){pause();stopSeries();return}
-   series=true
-   $('all').textContent='停止连播'
-   $('all').setAttribute('aria-pressed','true')
-   lesson(0,true)
-   play.click()
- }
- const pause=()=>{
-   cancelAnimationFrame(frame)
-   frame=0
-   play.textContent=time>=duration?'↻ 重播':'▶ 播放'
- }
- function describe(step){
-   const lead=mode?$('lead').value:'RA、LA、LL'
-   const polarity=$('pol').selectedIndex?'负':'正'
-   if(mode===2){
-     const x=$('e1').valueAsNumber,y=$('e2').valueAsNumber
-     if(![$('e1'),$('e2')].every(el=>el.validity.valid)||!(x>=0&&x<=400&&y>0&&y<=400))
-       return '请先填写有效的 E1、E2，E2 必须大于零。'
-     const pass=Math.round(x*10)*10>=9*Math.round(y*10)
-     return [
-       '选中 '+lead+'，其余导联接地。两次都测 100 Ω 负载获得的能量。',
-       '设备接入，脉冲经过两个并联支路。100 Ω 负载获得 E1 = '+x+' J。',
-       '移除设备支路，保持'+polarity+'极性再测一次。负载获得 E2 = '+y+' J。',
-       '能量比 '+(x*100/y).toFixed(3)+'%，'+(pass?'达到':'低于')+' 90% 门槛。反极性还要再做一组。'
-     ][step]
-   }
-   const voltage=Number($('peak').value)/100
-   return [
-     mode?'选中 '+lead+'，蓝色导联接地。每次只向一个患者连接施加脉冲。':'三根 ECG 导联并接，一起承受相对地的电压。观察患者侧隔离屏障。',
-     polarity+'极性放电。'+(mode?'只向 '+lead+' 施加脉冲，其余两线保持接地。':'三根导联同时受激。注意下方源波形的峰值和衰减。'),
-     $('target').value+'经测量网络得到示例峰值 '+voltage.toFixed(2)+' V，'+(voltage>1?'超过':'未超过')+' 1 V。',
-     '规定恢复时间后，'+['基本安全和基本性能仍待核查。','示例中基本安全和基本性能均满足。','示例中存在异常，需调查。'][$('recover').selectedIndex]+(mode?'还需轮换导联并反极性。':'还需覆盖其他条件和极性。')
-   ][step]
- }
- function draw(){
-   const step=Math.min(3,Math.floor(time/stepTime)),part=time/stepTime-step
-   const energy=mode===2,removed=energy&&step>=2
-   const sweep=step===1||energy&&step===2
-   const f=clamp((part-(removed?.19:.04))/(removed?.72:.86))
-   seek.value=time
-   $('timer').textContent='0:'+String(Math.floor(time)).padStart(2,'0')+' / 0:18'
-   ;[...stepsBox.children].forEach((b,i)=>b.classList.toggle('current',i===step))
-   $('explain').textContent=describe(step)
-   $('caption').hidden=removed
-   $('detached').hidden=!removed
-   $('foilNote').hidden=removed
-   const cursor=$('sweep')
-   cursor.style.display=sweep?'':'none'
-   if(sweep){
-     // Slow down the leading edge. The horizontal scale remains the plotted physical time.
-     const progress=f*f
-     const x=53+535*progress
-     const line=$('wave').querySelectorAll('polyline')[energy&&!removed&&$('shunt').value?1:0]
-     const pt=line.points.getItem(Math.round(f*900))
-     cursor.setAttribute('transform','translate('+x+' 0)')
-     cursor.lastElementChild.setAttribute('cy',pt.y)
-   }
-   const label=step===0?(time===0?'READY':(5*clamp(part*1.35)).toFixed(1)+' kV'):
-     energy?(step===1?'E1  '+$('e1').value+' J':'E2  '+$('e2').value+' J'):
-     step===1?'PULSE':step===2?($('peak').value/100).toFixed(2)+' V':'CHECK'
-   if(!diagram)lab.animate({label,removed,pulse:step===1?f:-1,step,part,energy})
-   else{
-     $('diagram').classList.toggle('removed',removed)
-     $('diagram').style.setProperty('--phase',String(-f*180))
-     $('diagram').classList.toggle('passing',step===1&&f<1)
-   }
-   $('meter').hidden=!energy
-   if(energy){
-     for(const i of [1,2]){
-       const el=$('e'+i),v=el.valueAsNumber
-       const ratio=step<i?0:step>i?1:clamp(f*1.5)
-       const valid=el.validity.valid&&v>=0&&v<=400&&(i===1||v>0)
-       $('bar'+i).style.width=(valid?v/4*ratio:0)+'%'
-       $('joule'+i).textContent=valid&&ratio===1?v+' J':'—'
-     }
-   }
- }
- function tick(now){
-   time=Math.min(duration,time+(now-last)*Number($('rate').value)/1000)
-   last=now
-   draw()
-   if(time>=duration){
-     pause()
-     if(series&&mode<2){
-       lesson(mode+1,true)
-       play.click()
-     }else stopSeries()
-   }
-   else frame=requestAnimationFrame(tick)
- }
- function jump(t){
-   time=t
-   pause()
-   draw()
- }
- play.onclick=()=>{
-   if(frame){pause();return}
-   if(time>=duration)time=0
-   last=performance.now()
-   play.textContent='Ⅱ 暂停'
-   frame=requestAnimationFrame(tick)
- }
- $('rewind').onclick=()=>jump(0)
- seek.oninput=()=>jump(Number(seek.value))
- document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
- return {pause,draw,stopSeries,reset(){
-   steps=mode===2?['准备','接入 E1','移除 E2','比较']:['连接与充电','施加脉冲','观察峰值','恢复核查']
-   stepsBox.replaceChildren()
-   steps.forEach((title,i)=>{
-     const b=document.createElement('button')
-     b.textContent=(i+1)+'  '+title
-     b.onclick=()=>jump((i+(i===1?.42:.12))*stepTime)
-     stepsBox.append(b)
-   })
-   jump(0)
- }}
+function createPlayer(onFrame, onEnd) {
+  const seek = $('seek'),
+    play = $('play')
+  let plan,
+    cfg,
+    time = 0,
+    id = 0,
+    last = 0,
+    lastDate = '',
+    lastSection = ''
+  let playlist = '',
+    stopAt = null
+  const stamp = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+  function stopSeries() {
+    playlist = ''
+    $('all').textContent = '三项连播'
+    $('all').setAttribute('aria-pressed', 'false')
+    $('batchPlay').textContent = '顺序演示剩余组'
+  }
+  function pause() {
+    cancelAnimationFrame(id)
+    id = 0
+    stopAt = null
+    play.textContent = plan && time >= plan.duration ? '↻ 重播' : '▶ 播放'
+    play.setAttribute('aria-pressed', 'false')
+  }
+  function buttons(box, items) {
+    box.replaceChildren()
+    for (const row of items) {
+      const b = document.createElement('button')
+      b.textContent = row.title
+      b.dataset.start = row.start
+      const offset = { pulse: 1.76, charge: 2.55, remove: 2.55, connect: 2.1, route: 2.35 }
+      b.onclick = () => jump(row.start + (offset[row.key] ?? 0.05))
+      box.append(b)
+    }
+  }
+  function highlight(box, start) {
+    for (const b of box.children) {
+      const active = Number(b.dataset.start) === start
+      b.classList.toggle('current', active)
+      b.setAttribute('aria-pressed', String(active))
+    }
+  }
+  function draw(force = false) {
+    const state = Defib.snapshot(cfg, plan, time)
+    const signStart = plan.rows.find(row => row.sign === state.sign).start
+    if (lastDate !== signStart || force) {
+      lastDate = signStart
+      buttons(
+        $('steps'),
+        plan.rows.filter(row => row.sign === state.sign)
+      )
+      highlight($('polarity'), signStart)
+    }
+    const change = state.index !== lastSection || force
+    if (change) {
+      highlight($('steps'), state.start)
+      lastSection = state.index
+    }
+    $('timer').textContent = stamp(time) + ' / ' + stamp(plan.duration)
+    seek.value = time
+    onFrame(state, cfg, change)
+  }
+  function jump(t) {
+    time = Math.min(plan.duration, Math.max(t, 0))
+    pause()
+    draw(true)
+  }
+  function tick(now) {
+    const delta = Math.max(0, now - last)
+    last = now
+    time = Math.min(stopAt ?? plan.duration, time + (delta * Number($('rate').value)) / 1000)
+    draw()
+    if (stopAt !== null && time >= stopAt) {
+      pause()
+      return
+    }
+    if (time === plan.duration) {
+      pause()
+      if (playlist && onEnd(playlist)) start()
+      else stopSeries()
+    } else id = requestAnimationFrame(tick)
+  }
+  function start() {
+    if (id) return
+    if (time >= plan.duration) time = 0
+    play.textContent = 'Ⅱ 暂停'
+    play.setAttribute('aria-pressed', 'true')
+    last = performance.now()
+    id = requestAnimationFrame(tick)
+  }
+  function series(kind) {
+    stopSeries()
+    playlist = kind
+    if (kind === 'all') {
+      $('all').textContent = '停止连播'
+      $('all').setAttribute('aria-pressed', 'true')
+    } else $('batchPlay').textContent = '停止工况连播'
+    start()
+  }
+  function load(c, keepList = false) {
+    pause()
+    if (!keepList) stopSeries()
+    cfg = c
+    plan = Defib.timeline(c)
+    seek.max = plan.duration
+    buttons(
+      $('polarity'),
+      plan.rows
+        .filter(r => r.key === 'prepare')
+        .map((r, i) => ({
+          ...r,
+          title: (i === 0 ? '① ' : '② ') + Defib.signText(r.sign)
+        }))
+    )
+    jump(0)
+  }
+  play.onclick = () => (id ? pause() : start())
+  $('rewind').onclick = () => jump(0)
+  seek.oninput = () => jump(Number(seek.value))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause()
+  })
+  return {
+    load,
+    draw,
+    jump,
+    pause,
+    start,
+    stopSeries,
+    series,
+    throughStep(row) {
+      stopAt = row.end - 0.01
+      start()
+    },
+    stop() {
+      pause()
+      stopSeries()
+    },
+    kind() {
+      return playlist
+    },
+    playing() {
+      return Boolean(id)
+    },
+    at() {
+      return time
+    }
+  }
+}
+
+function describe(s, c) {
+  const lines = Defib.lineName(c)
+  const v = s.reading
+  const sign = Defib.signText(s.sign)
+  const omitted = c.shared && c.fig === 9 ? '另一功能与激励端断开。' : ''
+  const other = s.grounded.map(i => Defib.leads[i]).join('、')
+  if (s.key === 'prepare') {
+    if (s.reverse)
+      return (
+        '本组首次测试结束。示意回路在无储能状态反转 VT 至' +
+        sign +
+        '，' +
+        (s.energy ? '重新接入设备，从 E1 开始。' : '保持原选点和 PE 条件，重新测试。')
+      )
+    return s.energy
+      ? '核对说明书推荐的电缆、电极和换能器。设备先接入，记录 100 Ω 无感负载的能量。'
+      : '确认防除颤应用部分及附件。监护仪接网运行，记录基线。PE ' +
+          (c.pe ? '接通' : '断开') +
+          '，移除外部 FE 连接。'
+  }
+  if (s.key === 'route') {
+    if (s.energy) return '将 8.5.5.1 a) 所列部位按要求接地。核对图 11 的患者电路接地，停用 Y1–Y2 网络。'
+    return (
+      '本次选测「' + Defib.pointName(c) + '」。未保护接地的规定部位逐一接入检测网络。' + Defib.points[c.target][1]
+    )
+  }
+  if (s.key === 'connect') {
+    if (c.fig === 9) return '把本功能的 ' + lines + ' 接到同一施加端。排除已保护接地或功能接地的连接。' + omitted
+    return (
+      '向 ' +
+      lines +
+      ' 施加，' +
+      other +
+      ' 接地。设备支路串入 ' +
+      (s.energy ? '400' : '50') +
+      ' Ω，100 Ω 负载跨接在放电节点与参考地之间。'
+    )
+  }
+  if (s.key === 'charge') {
+    return (
+      (s.removed ? '设备已经退出。' : '') +
+      'S 在充电侧' +
+      (s.energy ? ' A' : '') +
+      '，经 RCL 限流，32 µF 电容充至' +
+      sign +
+      ' 5 kV。标称储能 400 J。'
+    )
+  }
+  if (s.key === 'pulse') {
+    if (s.energy)
+      return (
+        'S 从 A 转至 B，断开充电源。' +
+        (s.removed ? '设备支路开路，只保留负载。' : '设备支路与 100 Ω 负载并联。') +
+        '对负载端电压平方除以 100 Ω 后积分，取得 ' +
+        (s.removed ? 'E2' : 'E1') +
+        '。'
+      )
+    return (
+      'S 转到放电侧。' +
+      (c.fig === 9 ? '同一功能同时受激。' : '本轮只有 ' + lines + ' 受激。') +
+      '同步捕获 Y1–Y2 峰值。暴露结束即开始核查恢复，读表不增加等待时间。'
+    )
+  }
+  if (s.key === 'read')
+    return (
+      '回看已捕获的峰值。R1 取样，R2 和二极管、电容网络形成检测输出。示例 ' +
+      v.peak.toFixed(2) +
+      ' V，' +
+      (v.pass ? '未超过' : '超过') +
+      ' 1 V。'
+    )
+  if (s.key === 'recover')
+    return (
+      (c.delay === null
+        ? '未声明恢复时间，按附录 A 立即核查。'
+        : '按随附文件示例，在暴露后 ' + c.delay + ' s 核查。') +
+      Defib.recoveryCases[v.recovery].detail +
+      (s.reverse ? '汇总两种极性，再换工况。' : '下一轮反转 VT。')
+    )
+  if (s.key === 'remove')
+    return '保留已采集的 E1。确认储能释放后，移除设备支路及其接地连接。保留原 100 Ω 负载和极性。'
+  return (
+    sign +
+    ' · ' +
+    Defib.decision(c, s.sign).text +
+    '。' +
+    (s.reverse ? '本组两种极性分别判读，不能取平均。' : '下一轮反向，重新接入设备并重测 E1、E2。')
+  )
 }

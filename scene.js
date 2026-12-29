@@ -1,144 +1,237 @@
-function laboratory(host){
- const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(30,1,.01,20)
- const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
- renderer.setPixelRatio(Math.min(2,devicePixelRatio))
- host.append(renderer.domElement)
- const k=createModelKit(scene),{assets,block,panel,texture,jack,route,contact}=k
- scene.add(new T.HemisphereLight(0xffffff,0xb6c7df,2))
- const light=new T.DirectionalLight(0xfff4df,2.1)
- light.position.set(1,3,2)
- scene.add(light)
- scene.add(assets.table({center:[0,-.023,0],size:[1.56,.046,.73],legSize:[.06,.7,.06],legY:-.396,legX:[-.69,.69],legZ:[-.3,.3],wood:'wood'}))
- const monitor=assets.housing('display',[.49,.36,.18],[.34,.2,-.065])
- scene.add(monitor,assets.screen([.37,.237],[.325,.218,.027]))
- // Thin foil lies on the bench directly under the EUT, not under the pulse source.
- const foilFinish=new T.MeshStandardMaterial({color:0xb1bed0,metalness:.28,roughness:.46})
- block(scene,[.34,.0005,-.035],[.615,.001,.39],foilFinish,0,'底部金属箔')
- block(scene,[.34,.017,-.065],[.42,.032,.21],k.ink,.008)
- const probe=new T.Group()
- scene.add(probe)
- const edge=block(scene,[.34,.0013,.156],[.615,.0006,.008],0x067978)
- const pickup=route(probe,[[.609,.006,.124],[.68,.026,.15],[.697,.008,.207],[.652,.026,.235]],.004,0x006762)
- block(probe,[.609,.007,.124],[.043,.011,.025],k.gold,.002)
- // Label denotes the circuit destination, not a separate physical instrument.
- const legend=texture(512,128)
- const tag=panel(probe,[.612,.038,.24],[.205,.052],legend,true)
- tag.rotation.x=-.49
- let foilSelected=false
- function setFoil(selected,earth){
-   foilSelected=selected
-   const ctx=legend.image.getContext('2d')
-   const color=earth?'#226041':'#056064'
-   edge.material.color.set(selected||earth?color:'#8192a7')
-   pickup.material.color.set(color)
-   ctx.fillStyle=color
-   ctx.fillRect(0,0,512,128)
-   ctx.fillStyle='white'
-   ctx.textAlign='center'
-   ctx.font='bold 64px "Microsoft YaHei",sans-serif'
-   ctx.fillText(earth?'金属箔 → 地':'箔 → 测量网络',256,88,480)
-   legend.needsUpdate=true
- }
- block(scene,[-.34,.15,-.08],[.53,.286,.29],k.white,.018)
- block(scene,[-.34,.15,.065],[.5,.254,.012],k.ink,.005)
- for(const x of [-.34,.34])contact(scene,[x,.002,-.055],.68,.42,.76)
- const display=texture(800,220)
- panel(scene,[-.34,.196,.073],[.445,.121],display,true)
- const wires=[],pulses=[],sockets=new T.Group()
- scene.add(sockets)
- const core=new T.MeshBasicMaterial({color:0xfff5a6})
- const glow=new T.MeshBasicMaterial({color:0xff9819,transparent:true,opacity:.38,depthWrite:false})
- const bead=new T.SphereGeometry(.012,16,12)
- const halo=new T.SphereGeometry(.021,16,12)
- for(let i=0;i<3;i++){
-   const x=-.49+i*.15,u=.22+i*.12
-   const start=jack(sockets,[x,.081,.074],[0,0,1],k.steel)
-   const end=jack(sockets,[u,.065,.029],[0,0,1],k.steel)
-   wires.push(route(scene,[start,[x,.04,.21],[x+.09,.009,.31-i*.045],[u-.06,.009,.27-i*.04],[u,.03,.16],end],.006,0x263746))
-   const wire=wires[i]
-   wire.material=wire.material.clone()
-   const trail=new T.Group()
-   for(let j=0;j<8;j++){
-     const dot=new T.Mesh(bead,core)
-     dot.add(new T.Mesh(halo,glow))
-     dot.scale.setScalar(1-j*.09)
-     trail.add(dot)
-   }
-   scene.add(trail)
-   pulses.push(trail)
-   const label=texture(120,42,c=>{c.fillStyle='#182c42';c.fillRect(0,0,120,42);c.fillStyle='white';c.font='bold 34px Arial';c.fillText(['RA','LA','LL'][i],35,33)})
-   panel(scene,[u,.096,.029],[.067,.023],label,true)
- }
- let title='',active=[],lastText=''
- let yaw=-.14,tilt=.32,drag
- function render(){
-   const w=host.clientWidth,h=host.clientHeight
-   if(!w||!h)return
-   if(renderer.domElement.clientWidth!==w||renderer.domElement.clientHeight!==h)renderer.setSize(w,h)
-   camera.aspect=w/h
-   const r=Math.max(1.46,2.96/camera.aspect)
-   camera.position.set(r*Math.sin(yaw)*Math.cos(tilt),.155+r*Math.sin(tilt),r*Math.cos(yaw)*Math.cos(tilt))
-   camera.lookAt(0,.155,0)
-   camera.updateProjectionMatrix()
-   renderer.render(scene,camera)
- }
- host.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,tilt];host.setPointerCapture(e.pointerId)}
- host.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.008;tilt=Math.max(.04,Math.min(1.35,drag[3]+(e.clientY-drag[1])*.007));render()}}
- host.onlostpointercapture=()=>drag=null
- new ResizeObserver(render).observe(host)
- function animate({label,removed,pulse,step,part,energy}){
-   const heading=removed?'LOAD ONLY':step===2&&!energy?'Y1 – Y2':title
-   const text=heading+label
-   if(text!==lastText){
-     lastText=text
-     const c=display.image.getContext('2d')
-     c.fillStyle='#081c2a'
-     c.fillRect(0,0,800,220)
-     c.fillStyle='#8af9db'
-     c.font='bold 46px Arial'
-     c.fillText('DEFIB   /   '+heading,32,72)
-     c.font='bold 64px Arial'
-     c.fillStyle='white'
-     c.fillText(label,32,169,440)
-     c.strokeStyle='#ffbc56'
-     c.lineWidth=7
-     c.beginPath()
-     const base=title.endsWith('−')?93:171
-     c.moveTo(500,base)
-     c.lineTo(540,base)
-     c.lineTo(551,264-base)
-     c.quadraticCurveTo(621,base,752,base)
-     c.stroke()
-     display.needsUpdate=true
-   }
-   probe.visible=!removed&&(foilSelected||energy)
-   foilFinish.emissive.setHex(foilSelected&&step===2?0x005453:0)
-   sockets.visible=!removed
-   wires.forEach((wire,i)=>{
-     const lit=active.includes(i)
-     wire.visible=!removed
-     wire.material.color.set(lit?0xe94d22:0x1763ae)
-     const trail=pulses[i]
-     trail.visible=lit&&pulse>0&&pulse<1
-     wire.material.emissive.setHex(trail.visible?0x823000:0)
-     if(trail.visible){
-       const curve=wire.geometry.parameters.path
-       trail.children.forEach((dot,j)=>{
-         const u=pulse*1.16-j*.021
-         dot.visible=u>=0&&u<=1
-         if(dot.visible)curve.getPointAt(u,dot.position)
-       })
-     }
-   })
-   render()
- }
- return {
-   home(){yaw=-.14;tilt=.32;render()},
-   update(next,lines,selected,earth){
-     title=next
-     active=lines
-     setFoil(selected,earth)
-   },
-   animate
- }
+/* One scene, one renderer. Both the narrated camera and manual inspection
+   use the same orbit coordinates. A user gesture always cancels the tour. */
+const rigViews = {
+  overview: ['全台', 0, 0.232, -0.003, 0.035, 0.63, 2.82, 1.78],
+  pickup: ['贴箔与选点', -0.55, 0.234, -0.064, -0.2, 0.74, 1.57, 1.12],
+  earth: ['PE / FE', -0.967, 0.144, 0.175, -0.71, 0.805, 1.35, 1.2],
+  leads: ['患者连接', -0.335, 0.155, 0.273, -0.07, 1.09, 1.64, 1.02],
+  source: ['脉冲源', 0.805, 0.252, 0.309, 0, 1.064, 1.04, 0.895],
+  network: ['测量网络', -0.014, 0.34, -0.238, 0, 0.51, 1.01, 0.75],
+  scope: ['显示端', 0.784, 0.573, -0.379, 0.08, 0.277, 1.15, 0.629],
+  monitor: ['监护恢复', -0.74, 0.246, -0.103, -0.186, 0.24, 0.933, 0.644],
+  top: ['俯视', 0, 0.12, 0, 0, 1.568, 2.84, 1.68]
+}
+function laboratory(host, notifyView, fail, control) {
+  if (!window.THREE || !window.EMCLab) return null
+  const T = THREE,
+    scene = new T.Scene(),
+    root = new T.Group()
+  scene.add(root)
+  const camera = new T.PerspectiveCamera(23, 1, 0.009, 35)
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const canvas = renderer.domElement
+  canvas.tabIndex = 0
+  canvas.setAttribute('aria-label', '三维台架。拖动旋转，双指或滚轮缩放，方向键旋转，Home 回全台。点设备可特写。')
+  canvas.title = '点箔片、测点、PE 触刀或患者连接可切换工况。拖动旋转，滚轮缩放。'
+  host.append(canvas)
+  const k = rigGeometry(root)
+  const table = k.assets.table({
+    center: [0, -0.028, 0],
+    size: [2.554, 0.056, 1.465],
+    legSize: [0.08, 0.76, 0.08],
+    legY: -0.436,
+    legX: [-1.17, 1.17],
+    legZ: [-0.648, 0.648],
+    wood: 'wood'
+  })
+  root.add(table)
+  const monitor = buildMonitor(k)
+  const source = buildGenerator(k)
+  const bank = buildLeads(k, source, monitor)
+  const earth = buildEarth(k, monitor, bank)
+  const detector = buildDetector(k, monitor, earth)
+  buildReadout(k, detector, source)
+  const guides = rigGuides(host, k.anchors)
+  let state,
+    config,
+    rotated = false
+  guides.toggle(schedule)
+  k.prepareShadows()
+  EMCLab.lightLab(scene)
+  const light = scene.children.find(o => o.isDirectionalLight && o.castShadow)
+  if (light) {
+    light.shadow.mapSize.set(1024, 1024)
+    light.shadow.normalBias = 0.0014
+  }
+  // Keep the work surface still while the small contacts and indicators move.
+  const ray = new T.Raycaster()
+  const pointers = new Map()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const clamp = T.MathUtils.clamp
+  let view = 'overview',
+    pose = rigViews.overview.slice(1),
+    zoom = 1,
+    tween = null
+  let drag,
+    frame = 0,
+    dead = false,
+    lastW = 0,
+    lastH = 0
+  function schedule() {
+    if (!frame && !dead) frame = requestAnimationFrame(render)
+  }
+  function render(now) {
+    frame = 0
+    const w = host.clientWidth,
+      h = host.clientHeight
+    if (dead || !w || !h) return
+    if (tween) {
+      const ratio = clamp((now - tween.start) / 620, 0, 1)
+      const t = ratio * ratio * (3 - 2 * ratio)
+      pose = tween.from.map((v, i) => v + (tween.to[i] - v) * t)
+      if (ratio < 1) schedule()
+      else tween = null
+    }
+    if (w !== lastW || h !== lastH) {
+      renderer.setSize(w, h)
+      lastW = w
+      lastH = h
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+    }
+    const [x, y, z, yaw, pitch, width, height] = pose
+    const radius = Math.max(width / camera.aspect, height) / (2 * Math.tan((camera.fov * Math.PI) / 360) * zoom)
+    camera.position.set(
+      x + radius * Math.sin(yaw) * Math.cos(pitch),
+      y + radius * Math.sin(pitch),
+      z + radius * Math.cos(yaw) * Math.cos(pitch)
+    )
+    camera.lookAt(x, y, z)
+    renderer.render(scene, camera)
+    guides.draw(camera, w, h, view, state, config, !tween && !rotated && zoom <= 1.15)
+  }
+  function look(next, smooth = true) {
+    if (!rigViews[next]) return
+    const to = rigViews[next].slice(1)
+    const from = [...pose]
+    from[5] /= zoom
+    from[6] /= zoom
+    from[3] = to[3] + Math.atan2(Math.sin(from[3] - to[3]), Math.cos(from[3] - to[3]))
+    zoom = 1
+    view = next
+    rotated = false
+    if (smooth && !reduced.matches) tween = { from, to, start: performance.now() }
+    else {
+      tween = null
+      pose = to
+    }
+    schedule()
+  }
+  function manual() {
+    tween = null
+    notifyView(view, false)
+  }
+  function scale(factor) {
+    manual()
+    zoom = clamp(zoom * factor, 0.68, 3.25)
+    schedule()
+  }
+  function orbit(x, y) {
+    manual()
+    rotated = true
+    pose[3] += x
+    pose[4] = clamp(pose[4] + y, 0.065, 1.568)
+    schedule()
+  }
+  function hit(e) {
+    const box = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      { x: ((e.clientX - box.left) / box.width) * 2 - 1, y: 1 - ((e.clientY - box.top) / box.height) * 2 },
+      camera
+    )
+    for (const { object } of ray.intersectObjects(root.children, true)) {
+      let key,
+        action,
+        visible = true
+      for (let n = object; n; n = n.parent) {
+        if (!n.visible) {
+          visible = false
+          break
+        }
+        if (!key) key = n.userData.focus
+        if (!action) action = n.userData.control
+      }
+      if (visible && (key || action)) return { key, action }
+    }
+  }
+  function distance() {
+    const [a, b] = [...pointers.values()]
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+  }
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false }
+    if (pointers.size > 1) drag.moved = true
+  }
+  canvas.onpointermove = e => {
+    const old = pointers.get(e.pointerId)
+    if (!old) {
+      if (e.pointerType !== 'mouse' || pointers.size || !control) return
+      const target = hit(e)
+      const text = target?.action ? control(target.action, true) : null
+      canvas.style.cursor = text ? 'pointer' : ''
+      canvas.title = text || '点仪器看特写，拖动旋转，滚轮缩放。'
+      return
+    }
+    const pinch = pointers.size === 2
+    const before = pinch ? distance() : 0
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch) scale(distance() / before)
+    else if (pointers.size === 1) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true
+      if (drag.moved) orbit((old.x - e.clientX) * 0.007, (e.clientY - old.y) * 0.007)
+    }
+  }
+  canvas.onpointerup = e => {
+    if (pointers.has(e.pointerId) && !drag.moved) {
+      const target = hit(e)
+      const handled = target?.action && control?.(target.action, false)
+      if (!handled && target?.key) notifyView(target.key, true)
+    }
+    pointers.delete(e.pointerId)
+  }
+  canvas.onlostpointercapture = canvas.onpointercancel = e => pointers.delete(e.pointerId)
+  canvas.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault()
+      scale(Math.exp(-clamp(e.deltaY, -180, 180) * 0.0015))
+    },
+    { passive: false }
+  )
+  canvas.onkeydown = e => {
+    const actions = {
+      ArrowLeft: () => orbit(-0.1, 0),
+      ArrowRight: () => orbit(0.1, 0),
+      ArrowUp: () => orbit(0, 0.09),
+      ArrowDown: () => orbit(0, -0.09),
+      '+': () => scale(1.16),
+      '-': () => scale(0.86),
+      Home: () => notifyView('overview', true)
+    }
+    if (actions[e.key]) {
+      e.preventDefault()
+      actions[e.key]()
+    }
+  }
+  canvas.addEventListener('webglcontextlost', () => {
+    dead = true
+    fail('显卡上下文中断，已切到接线图。刷新页面可重试。')
+  })
+  new ResizeObserver(schedule).observe(host)
+  return {
+    look,
+    scale,
+    update(s, c) {
+      state = s
+      config = c
+      k.update(s, c)
+      schedule()
+    },
+    render: schedule
+  }
 }

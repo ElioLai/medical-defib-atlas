@@ -1,186 +1,839 @@
-const $=id=>document.getElementById(id)
-const names=['共模试验','差模试验','能量减少'], leads=['RA','LA','LL']
-const targets=['底部金属箔','非导电外壳接触箔','未保护接地的外壳及已接导联连接器','信号输入／输出端口','其他应用部分的患者连接','未用或断开的连接']
-const hints=['先问哪些连接应并在一起，再切换极性。将读数从 1.00 调到 1.01 V，比较结论。','轮换 RA、LA、LL，观察其余两线。再把恢复检查设为异常，讨论峰值合格能否结束。','先输入 270 和 300 J，再把 E1 降为 269.9 J。请学员解释为什么不能用 400 J 作分母。']
-let mode=0,diagram=false,zoom=false,lab,records=[]
-try{lab=laboratory($('scene'))}catch(error){console.warn(error);diagram=true;$('view').disabled=true;$('reset').hidden=true}
-const link=(p,title)=>'<small>'+title+' · FV 第 '+(p-452)+' 页</small>'
-const options=(id,label,items)=>'<label>'+label+'<select id="'+id+'">'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'
-const player=createPlayer()
-const tabs=[...document.querySelectorAll('nav button')]
-tabs.forEach((button,i)=>button.onclick=()=>{
- player.pause()
- tabs.forEach((b,j)=>b.classList.toggle('on',i===j))
- document.querySelectorAll('main>section').forEach((s,j)=>s.hidden=i!==j)
- window.scrollTo(0,0)
-})
-$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'退出全屏':'全屏演示'
-$('guide').onclick=()=>$('hint').hidden=!$('hint').hidden
-$('view').onclick=()=>{diagram=!diagram;refresh(true)}
-$('reset').onclick=()=>lab.home()
-$('zoom').onclick=()=>{zoom=!zoom;plot();player.draw()}
-function equivalentLoad(){
- return 1/(1/100+1/(400+Number($('shunt').value)))
-}
-function plot(){
- const energy=mode===2,L=energy?.025:.0005,R=energy?111:105,C=32e-6
- const a=R/(2*L),b=Math.sqrt(a*a-1/(L*C)),p=a-b,q=a+b
- const voltage=t=>5000*100*(Math.exp(-p*t)-Math.exp(-q*t))/(2*b*L)
- const tp=Math.log(q/p)/(q-p),peak=voltage(tp)
- const duration=zoom?(energy?.001:.00005):.016
- const neg=$('pol').selectedIndex===1
- const y=v=>neg?14+v*.021:119-v*.021
- let svg='<svg viewBox="0 0 620 150" font-size="13" fill="#496277">'
- for(let i=0;i<=5;i++){
-   const x=53+107*i,h=y(i*1000)
-   svg+='<path d="M53 '+h+'H588 M'+x+' 14V119" stroke="#dce6ed"/><text x="42" y="'+(h+4)+'" text-anchor="end">'+(neg?-i:i)+'</text><text x="'+x+'" y="140" text-anchor="middle">'+Number((i*duration*(zoom?1e6:1000)/5).toFixed(2))+'</text>'
- }
- let points=[]
- for(let i=0;i<=900;i++){const f=(i/900)**2;points.push((53+535*f).toFixed(2)+','+y(voltage(f*duration)).toFixed(2))}
- $('wave').innerHTML=svg+'<text y="17">kV</text><text x="602" y="140">'+(zoom?'µs':'ms')+'</text><polyline stroke="#008c81" stroke-width="3" fill="none" points="'+points.join(' ')+'"/><circle cx="'+(53+535*tp/duration)+'" cy="'+y(peak)+'" r="4" fill="#ed752b"/></svg>'
- if(energy&&$('shunt').value){
-   const load=equivalentLoad(),alpha=(11+load)/(2*L),beta=Math.sqrt(alpha*alpha-1/(L*C))
-   const overlay=points.map((_,i)=>{
-     const f=(i/900)**2,t=f*duration
-     const v=5000*load*(Math.exp((-alpha+beta)*t)-Math.exp((-alpha-beta)*t))/(2*beta*L)
-     return (53+535*f)+','+y(v)
-   })
-   $('wave').firstChild.insertAdjacentHTML('beforeend','<polyline stroke="#d45c17" stroke-width="2.5" stroke-dasharray="6 4" fill="none" points="'+overlay.join(' ')+'"/>')
- }
- $('wave').firstChild.insertAdjacentHTML('beforeend','<g id="sweep"><path d="M0 10V122" stroke="#274564" stroke-width="1.5" stroke-dasharray="4 3"/><circle r="5" fill="#ffb43f" stroke="#17364b"/></g>')
- $('waveInfo').textContent='绿色基准（仅 100 Ω 负载） · '+(energy?'25 mH / 11 Ω':'500 µH / 假定线圈 5 Ω')+' · 峰值约 '+Math.round(peak)+' V（幅值） · 30–90% 约 '+(energy?'176':'9')+' µs'
- if(energy&&$('shunt').value)$('waveInfo').textContent+='。橙色虚线为接入后。等效负载 R = 100 Ω ∥ (400 Ω + 设备电阻)，E1 = 400 J × R² / [100 Ω × (11 Ω + R)]，用显示值判断。'
- $('zoom').textContent=zoom?'完整波形':'放大前沿'
-}
-const lessonSettings=new Map()
-function lesson(i,continuous=false){
- if(!continuous)player.stopSeries()
- const controls=[...$('panel').querySelectorAll('select,input')]
- if(controls.length)lessonSettings.set(mode,controls.map(el=>[el.id,el.value,el.readOnly]))
+const $ = id => document.getElementById(id)
+const localDocs = window.localDocs || {}
+const link = (p, title) =>
+  localDocs.pdf
+    ? '<a target="_blank" rel="noopener" href="' +
+      localDocs.pdf +
+      '#page=' +
+      p +
+      '">' +
+      title +
+      ' · PDF ' +
+      p +
+      ' ↗</a>'
+    : '<small>' + title + ' · FV 第 ' + (p - 452) + ' 页</small>'
 
- mode=i
- $('modes').innerHTML=names.map((n,j)=>'<button class="'+(j===i?'on':'')+'">'+n+'<small>图 '+(9+j)+'　/　'+['共接','逐线施加','能量比'][j]+'</small></button>').join('')
- ;[...$('modes').children].forEach((b,j)=>b.onclick=()=>lesson(j))
- $('hint').textContent=hints[i]
- $('figure').textContent='图 '+(9+i)+'　'+names[i]
- $('panel').innerHTML='<small>0'+(i+1)+'　/　03　　仿真练习</small><h2>'+['能量会传到哪里？','哪根导联承受脉冲？','负载还得到多少能量？'][i]+'</h2><p>'+['同一功能的三根线并接，逐个检查观察点。','选中一根导联，其余两根接地。逐线重复。','比较同一极性下接入和移除设备时，100 Ω 负载获得的能量。'][i]+'</p>'+
- '<div class="pair">'+options('pol','试验极性',['正向 +','反向 −'])+(i?options('lead','施加导联',leads):'')+'</div>'+
- (i===2?'<label>等效设备支路（纯电阻教学模型）<select id="shunt"><option value="">手动填入能量</option><option value="0">0 Ω · 强分流</option><option value="500">500 Ω</option><option value="1000">1 kΩ</option><option value="5000">5 kΩ · 弱分流</option></select></label><div class="pair"><label>接入 E1 / J<input type="number" id="e1" min="0" step="0.1" value="270"></label><label>移除 E2 / J<input type="number" id="e2" min="0.1" step="0.1" value="300"></label></div><p>比较 E1 ≥ 0.90 × E2。两次使用同一试验网络，反极性另做一组。</p>':
- options('pe','保护接地（PE）',['接通','断开'])+options('target','Y1–Y2 观察对象',targets)+'<label>示例峰值（幅值）　<b id="value"></b><input id="peak" type="range" min="0" max="160" value="85"></label>'+options('recover','规定恢复时间后',['尚未核查','基本安全与基本性能均满足','基本安全或基本性能异常']))+
- '<button class="primary" id="run">判读并记录</button><div id="result" role="status"></div>'+link(540+i,'图 '+(9+i))+'　'+link(542,'程序与判据')
- $('panel').oninput=refresh
- if(i===2)$('shunt').onchange=()=>{
-   const useModel=$('shunt').value!==''
-   $('e1').readOnly=$('e2').readOnly=useModel
-   if(useModel){
-     const load=equivalentLoad()
-     // Integral of i² through the series RLC times the effective power factor for 100 Ω.
-     $('e1').value=(400*load*load/(100*(11+load))).toFixed(1)
-     $('e2').value=(400*100/111).toFixed(1)
-   }
-   refresh()
- }
- for(const [id,value,locked] of lessonSettings.get(mode)||[]){
-   $(id).value=value
-   if(locked!==undefined)$(id).readOnly=locked
- }
- $('run').onclick=run
- refresh()
+function mountLab() {
+  const { names, leads, points, signText, lineName, round } = Defib
+  const saved = [9, 10, 11].map(Defib.initial)
+  const hints = [
+    '请学员先指出底部箔与外壳箔，再断开 PE，观察新增的机壳侧选点。试把两个极性的峰值分别设为 1.00 V 和 1.01 V。',
+    '先选择 LA，再沿蓝线寻找其余导联的参考地。切换共用 ECG / IBP 案例，核对同一应用部分的连接范围。',
+    '从 0 Ω 强分流切到 5 kΩ，比较接入时的能量。暂停在移除设备这一步，确认 100 Ω 负载仍在电路中。'
+  ]
+  let c = saved[0],
+    current,
+    rig,
+    view = 'overview',
+    diagram = false
+  let lastStamp = '',
+    lastMeter = '',
+    groups = [],
+    index = 0
+  const records = []
+  const visited = new Set()
+  const checks = [new Set(), new Set()]
+  const drawing = circuitView($('diagram'), id => setControl({ type: 'point', value: id }))
+  function setControl({ type, value }, preview = false) {
+    let label, key, change
+    if (type === 'point') {
+      if (c.fig === 11) return false
+      if (value === 'ibp' && c.line === 3) value = 'ecg'
+      if (!Defib.targets(c).includes(value)) return false
+      label = '选测 · ' + points[value][0]
+      key = value === 'pe' ? 'earth' : 'pickup'
+      change = () => {
+        c.target = value
+      }
+    } else if (type === 'pe' && c.fig !== 11) {
+      label = c.pe ? '切换到 PE 断开工况' : '切换到 PE 接通工况'
+      key = 'earth'
+      change = () => {
+        c.pe = !c.pe
+      }
+    } else if (type === 'lead') {
+      const line = c.fig === 9 && value < 3 ? 0 : value
+      value = line
+      if (!Defib.patterns(c).includes(line)) return false
+      label = '选择 · ' + lineName({ ...c, line })
+      key = 'leads'
+      change = () => {
+        c.line = line
+      }
+    } else return false
+    if (preview) return label
+    const follow = $('follow').checked
+    $('follow').checked = false
+    if (type === 'pe' || (type === 'lead' ? c.line : c.target) !== value) {
+      // Always return to a de-energized setup before changing a connection.
+      player.stop()
+      change()
+      restart()
+    } else player.pause()
+    if (!diagram) camera(key, true)
+    else if (follow) camera('overview', false)
+    return true
+  }
+  const chart = waveChart($('wave'))
+  const player = createPlayer(draw, onEnd)
+  const btn = (title, action) => {
+    const button = document.createElement('button')
+    button.textContent = title
+    button.onclick = action
+    return button
+  }
+  function fail(message) {
+    diagram = true
+    $('scene').hidden = true
+    $('labels').hidden = $('badge').hidden = true
+    $('cameras').querySelector('[data-key="top"]')?.setAttribute('hidden', '')
+    $('follow').checked = false
+    $('diagram').hidden = false
+    $('feedback').textContent = message
+    $('feedback').hidden = false
+    $('view').disabled = true
+    $('view').textContent = '接线图'
+    if (current) drawing.draw(current, c)
+  }
+  function manualView(key, move) {
+    $('follow').checked = false
+    if (move) camera(key)
+  }
+  try {
+    rig = laboratory($('scene'), manualView, fail, setControl)
+  } catch (e) {
+    console.error(e)
+  }
+  if (!rig) fail('当前环境无法显示 WebGL，已切换到同步接线图。建议在支持硬件加速的 Chrome 或 Edge 打开。')
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) $('follow').checked = false
+  function camera(key, smooth = true) {
+    if (diagram && key === 'top') key = 'overview'
+    view = key
+    $('cameras')
+      .querySelectorAll('button')
+      .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === view)))
+    if (diagram) drawing.look(key)
+    else rig.look(key, smooth)
+  }
+  function autoView(s) {
+    if (s.key === 'prepare' && !s.reverse) return s.part < 0.46 ? 'overview' : 'earth'
+    if (s.key === 'pulse' && !s.energy && s.part < 0.3) return 'source'
+    if (s.key === 'pulse' && !s.energy && s.part > 0.64) return 'network'
+    if (s.key === 'route' && s.energy && s.part > 0.49) return 'network'
+    if (s.key === 'pulse' && s.energy && s.part > 0.68) return 'scope'
+    if (s.key === 'remove' && s.part < 0.46) return 'source'
+    if (s.key === 'route' && c.target === 'pe') return 'earth'
+    if (s.key === 'route' && c.target === 'base') return 'pickup'
+    if (s.key === 'read' && s.part > 0.56) return 'scope'
+    return s.camera
+  }
+  for (const [key, [title]] of Object.entries(rigViews)) {
+    const b = btn(title, () => manualView(key, true))
+    b.dataset.key = key
+    b.hidden = diagram && key === 'top'
+    $('cameras').append(b)
+  }
+  $('follow').onchange = () => {
+    if ($('follow').checked) camera(autoView(current))
+  }
+  $('reset').onclick = () => manualView('overview', true)
+  $('plus').onclick = () => {
+    manualView(view, false)
+    ;(diagram ? drawing : rig).scale(1.18)
+  }
+  $('minus').onclick = () => {
+    manualView(view, false)
+    ;(diagram ? drawing : rig).scale(1 / 1.18)
+  }
+  $('view').onclick = () => {
+    diagram = !diagram
+    $('scene').hidden = diagram
+    $('diagram').hidden = !diagram
+    $('labels').hidden = $('badge').hidden = diagram
+    $('view').textContent = diagram ? '三维台架' : '接线图'
+    $('cameras').querySelector('[data-key="top"]').hidden = diagram
+    camera(view, false)
+    player.draw(true)
+  }
+  $('zoom').onclick = () => {
+    chart.toggle()
+    player.draw()
+  }
+  $('guide').onclick = () => ($('hint').hidden = !$('hint').hidden)
+  $('full').hidden = !document.fullscreenEnabled
+  $('full').onclick = () => {
+    if (document.fullscreenEnabled) $('workbench').requestFullscreen().catch(failFullscreen)
+  }
+  function failFullscreen() {
+    $('feedback').textContent = '浏览器未允许全屏。可继续在页面内操作，或按 F11 切换浏览器全屏。'
+    $('feedback').hidden = false
+  }
+  $('exitFull').onclick = () => document.exitFullscreen()
+  document.onfullscreenchange = () => {
+    $('exitFull').hidden = !document.fullscreenElement
+    if (document.fullscreenElement) {
+      $('workbench').prepend($('modes'))
+    } else document.querySelector('.heading').prepend($('modes'))
+  }
+  const tabs = [...document.querySelectorAll('nav button')]
+  function navigate(i) {
+    player.pause()
+    tabs.forEach((button, j) => button.classList.toggle('on', i === j))
+    document.querySelectorAll('main>section').forEach((section, j) => (section.hidden = i !== j))
+    if (i === 0) player.draw()
+    window.scrollTo(0, 0)
+  }
+  tabs.forEach((button, i) => (button.onclick = () => navigate(i)))
+  $('toLab').onclick = () => navigate(0)
+
+  function select(id, title, items, value) {
+    const opts = items
+      .map(
+        ([v, name]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + name + '</option>'
+      )
+      .join('')
+    return '<label>' + title + '<select id="' + id + '">' + opts + '</select></label>'
+  }
+  function bind(id, fn) {
+    $(id).onchange = e => fn(e.target.value)
+  }
+  function controls() {
+    const energy = c.fig === 11,
+      cm = c.fig === 9
+    const selection = Defib.patterns(c).map(i => [i, cm && i === 0 ? 'ECG · 三线并接' : leads[i]])
+    let panel = select(
+      'case',
+      '防除颤应用部分',
+      [
+        [0, 'ECG · RA、LA、LL'],
+        [1, 'ECG 与 IBP 共用一个应用部分']
+      ],
+      Number(c.shared)
+    )
+    panel +=
+      '<div class="pair">' +
+      select(
+        'pol',
+        '起始极性',
+        [
+          [1, '正向 +'],
+          [-1, '反向 −']
+        ],
+        c.first
+      ) +
+      select('lead', cm ? '本轮功能' : '施加导联', selection, c.line) +
+      '</div>'
+    if (energy) {
+      panel += select(
+        'shunt',
+        '设备等效电阻 · 另串 400 Ω',
+        [
+          [0, '0 Ω · 强分流'],
+          [500, '500 Ω'],
+          [1000, '1 kΩ'],
+          [5000, '5 kΩ · 弱分流'],
+          ['', '手动输入两组示例能量']
+        ],
+        c.branch ?? ''
+      )
+      panel += '<p class="panelNote">规定部位接地，按说明书选择附件。按同一极性先测 E1，再移除设备并重测 E2。</p>'
+    } else {
+      panel += select(
+        'pe',
+        'Ⅰ 类 · 非永久安装　PE',
+        [
+          [1, '接通'],
+          [0, '断开']
+        ],
+        Number(c.pe)
+      )
+      panel += select(
+        'target',
+        '测量网络选点',
+        Defib.targets(c).map(key => [key, points[key][0]]),
+        c.target
+      )
+      if (c.target === 'ecg')
+        panel += select(
+          'unused',
+          '断开功能的观察连接',
+          leads.slice(0, 3).map((v, i) => [i, v]),
+          c.unusedLine
+        )
+      panel += '<p class="panelNote">L / N 接网运行 · 外部 FE 移除 · 参考地与供电网保护地分开。</p>'
+    }
+    $('panel').innerHTML = panel
+    bind('case', v => {
+      for (const test of saved) {
+        test.shared = v === '1'
+        Defib.normalize(test)
+      }
+      restart()
+    })
+    bind('pol', v => {
+      c.first = Number(v)
+      restart()
+    })
+    bind('lead', v => {
+      c.line = Number(v)
+      restart()
+    })
+    if (energy)
+      bind('shunt', v => {
+        c.branch = v === '' ? null : Number(v)
+        restart()
+      })
+    else {
+      bind('pe', v => {
+        c.pe = v === '1'
+        restart()
+      })
+      bind('target', v => {
+        c.target = v
+        restart()
+      })
+      if (c.target === 'ecg')
+        bind('unused', v => {
+          c.unusedLine = Number(v)
+          restart()
+        })
+    }
+    let html = ''
+    if (!energy)
+      html +=
+        '<label>随附文件声明的恢复时间（秒）<input id="delay" type="number" min="0" step="any" placeholder="未声明 · 立即核查" value="' +
+        (c.delay ?? '') +
+        '"></label>'
+    for (const sign of [1, -1]) {
+      const i = sign === 1 ? 0 : 1
+      const data = Defib.readings(c, sign)
+      html += '<fieldset id="set' + i + '"><legend>' + signText(sign) + '</legend>'
+      if (energy) {
+        html += '<div class="pair">'
+        for (const key of ['e1', 'e2']) {
+          const num = data.computed ? round(data[key], 3) : data[key]
+          html +=
+            '<label>' +
+            key.toUpperCase() +
+            ' / J<input type="number" id="' +
+            key +
+            i +
+            '" min="' +
+            (key === 'e2' ? 0.001 : 0) +
+            '" step="' +
+            (data.computed ? 'any' : '0.001') +
+            '" value="' +
+            (num ?? '') +
+            '" ' +
+            (data.computed ? 'readonly' : 'required') +
+            '></label>'
+        }
+        html += '</div>'
+      } else {
+        html +=
+          '<label class="valueHead" for="peak' +
+          i +
+          '">Y1–Y2 峰值 <b id="v' +
+          i +
+          '">' +
+          c.peaks[i].toFixed(2) +
+          ' V</b></label>' +
+          '<input type="range" id="peak' +
+          i +
+          '" min="0" max="160" step="1" value="' +
+          Math.round(c.peaks[i] * 100) +
+          '">' +
+          select(
+            'recover' + i,
+            '',
+            Defib.recoveryCases.map((x, j) => [j, x.name]),
+            c.recovery[i]
+          )
+      }
+      html += '</fieldset>'
+    }
+    if (energy)
+      html +=
+        '<p class="panelNote">' +
+        (c.branch === null ? '以焦耳为单位，最多三位小数。' : '按纯电阻支路计算，用未舍入值比较。') +
+        '</p>'
+    $('values').innerHTML = html
+    if (!energy) {
+      $('delay').oninput = () => {
+        const delay = $('delay')
+        c.delay = delay.value === '' ? null : delay.valueAsNumber
+        if (!delay.validity.valid) c.delay = null
+        sampleChanged()
+      }
+    }
+    for (const i of [0, 1]) {
+      if (energy) {
+        for (const key of ['e1', 'e2']) {
+          const el = $(key + i)
+          el.setAttribute('aria-label', (i ? '负极性 ' : '正极性 ') + key.toUpperCase() + ' J')
+          if (c.branch === null)
+            el.oninput = () => {
+              c[key][i] = el.validity.valid ? el.valueAsNumber : null
+              sampleChanged()
+            }
+        }
+      } else {
+        const el = $('peak' + i)
+        el.setAttribute('aria-label', (i ? '负极性' : '正极性') + '峰值，单位为百分之一伏')
+        el.oninput = () => {
+          c.peaks[i] = Number(el.value) / 100
+          $('v' + i).textContent = c.peaks[i].toFixed(2) + ' V'
+          sampleChanged()
+        }
+        $('recover' + i).setAttribute('aria-label', (i ? '负极性' : '正极性') + '恢复结果')
+        bind('recover' + i, v => {
+          c.recovery[i] = Number(v)
+          sampleChanged()
+          if (Number(v) >= 3) reviewRecovery(i)
+        })
+      }
+    }
+    $('sourceLinks').innerHTML = link(c.fig + 531, '图 ' + c.fig) + link(542, '程序') + link(559, '表 5')
+    const titles = energy ? { earth: '设备接地', network: '接地汇接', monitor: '监护仪', scope: '能量采集' } : {}
+    for (const b of $('cameras').children) {
+      const key = b.dataset.key
+      b.textContent = titles[key] || rigViews[key][0]
+    }
+    $('alarms').hidden = energy
+    $('alarmCase').hidden = energy
+  }
+  function reviewRecovery(i) {
+    const sign = i === 0 ? 1 : -1
+    const row = Defib.timeline(c).rows.find(step => step.key === 'recover' && step.sign === sign)
+    if (!row) return
+    player.stop()
+    player.jump(row.start + 0.4)
+    if (!$('follow').checked) camera('monitor', false)
+  }
+  function sampleChanged() {
+    player.stop()
+    lastStamp = ''
+    lastMeter = ''
+    result()
+    player.draw(true)
+  }
+  function valid() {
+    return (
+      ![...$('values').querySelectorAll('input')].some(el => !el.validity.valid) &&
+      [1, -1].every(s => Defib.readings(c, s).valid)
+    )
+  }
+  function result() {
+    const box = $('result')
+    const blocked = !valid()
+    for (const id of ['run', 'all', 'batchPlay', 'play']) $(id).disabled = blocked
+    if (blocked) {
+      box.className = 'bad'
+      box.textContent =
+        c.fig === 11 ? '请输入非负能量，最多三位小数，E2 必须大于零。' : '请填写非负时间，或留空表示未声明。'
+      return
+    }
+    box.className = ''
+    box.textContent =
+      c.fig === 11 ? '每种极性分别核对 E1 ≥ 0.90 × E2。' : '峰值 ≤ 1 V 后，仍须核查恢复和相关要求。'
+  }
+  function restart(keepList = false) {
+    Defib.normalize(c)
+    checks.forEach(items => items.clear())
+    groups = Defib.conditions(c)
+    index = groups.findIndex(g => Defib.groupKey({ ...c, ...g }) === Defib.groupKey(c))
+    $('figure').textContent = '图 ' + c.fig + '　' + names[c.fig - 9]
+    $('trial').textContent = '第 ' + (index + 1) + ' / ' + groups.length + ' 组'
+    $('hint').textContent = hints[c.fig - 9]
+    ;[...$('modes').children].forEach((b, i) => b.classList.toggle('on', c.fig === 9 + i))
+    controls()
+    result()
+    lastStamp = ''
+    lastMeter = ''
+    player.load(c, keepList)
+    showGroups()
+  }
+  function choose(fig, keep = false) {
+    c = saved[fig - 9]
+    restart(keep)
+  }
+  names.forEach((title, i) => {
+    const b = btn(title, () => choose(9 + i))
+    b.innerHTML = '<small>图 ' + (9 + i) + '</small>' + title
+    $('modes').append(b)
+  })
+  $('defaults').onclick = () => {
+    const shared = c.shared
+    Object.assign(c, Defib.initial(c.fig), { shared })
+    restart()
+  }
+  function moveTo(j, keep = false) {
+    if (!groups[j]) return
+    Object.assign(c, groups[j])
+    restart(keep)
+  }
+  function onEnd(type) {
+    if (type === 'all' && c.fig < 11) {
+      choose(c.fig + 1, true)
+      return valid()
+    }
+    if (type === 'batch' && index + 1 < groups.length) {
+      moveTo(index + 1, true)
+      return true
+    }
+    return false
+  }
+  $('all').onclick = () => {
+    if (player.kind() === 'all') {
+      player.stop()
+      return
+    }
+    choose(9)
+    if (valid()) player.series('all')
+  }
+  $('batchPlay').onclick = () => {
+    if (player.kind() === 'batch') {
+      player.stop()
+      return
+    }
+    player.jump(0)
+    player.series('batch')
+    $('workbench').scrollIntoView({ block: 'start' })
+  }
+  $('previous').onclick = () => moveTo(index - 1)
+  $('next').onclick = () => moveTo(index + 1)
+  $('missing').onclick = () => {
+    const recorded = new Set(records.map(r => r.key))
+    const next = groups.findIndex(g => !recorded.has(Defib.groupKey({ ...c, ...g })))
+    if (next >= 0) moveTo(next)
+  }
+
+  function draw(s, cfg, changed) {
+    current = s
+    const stamp = [s.index, c.fig, c.line, c.target, s.sign, c.pe, s.removed].join('/')
+    if (changed || lastStamp !== stamp) {
+      $('explain').textContent = describe(s, cfg)
+      $('set0').classList.toggle('active', s.sign === 1)
+      $('set1').classList.toggle('active', s.sign === -1)
+      if ($('follow').checked) camera(autoView(s), player.playing())
+      if (!s.complete) $('badge').textContent = diagram ? '' : signText(s.sign) + ' · ' + s.title
+      status(s, cfg)
+      if (!s.energy) syncChecks(s)
+      lastStamp = stamp
+    }
+    if ($('follow').checked && view !== autoView(s)) camera(autoView(s), player.playing())
+    if (s.complete && !diagram) $('badge').textContent = '本组结束 · 两种极性'
+    if (diagram) drawing.draw(s, cfg)
+    else rig.update(s, cfg)
+    chart.draw(s, cfg)
+    updateLive(s)
+    if (s.complete && !visited.has(Defib.groupKey(cfg)) && player.playing()) {
+      visited.add(Defib.groupKey(cfg))
+      showGroups()
+    }
+  }
+  function status(s, cfg) {
+    const rows = [
+      [
+        '设备支路',
+        s.removed ? '已移除 · 400 Ω 支路开路' : lineName(cfg) + (s.energy ? ' · 串 400 Ω' : ' · 串 50 Ω')
+      ],
+      [
+        '同一应用部分的其余连接',
+        s.removed
+          ? '设备已移除'
+          : s.grounded.length
+            ? s.grounded.map(i => leads[i]).join('、') + ' 接参考地'
+            : s.apart.length
+              ? s.apart.map(i => leads[i]).join('、') + ' 与激励分离'
+              : '同功能并接，无其余连接'
+      ],
+      [
+        s.energy ? '图 11 汇接' : 'PE / FE',
+        s.removed
+          ? '无设备侧回路'
+          : s.energy
+            ? '规定部位接地，患者电路见图 11'
+            : 'PE ' + (cfg.pe ? '接通' : '断开') + ' · 外部 FE 移除'
+      ],
+      [
+        s.energy ? '能量采集' : '检测网络输入',
+        s.energy ? '无感 100 Ω · ' + (s.removed ? 'E2' : 'E1') : Defib.pointName(cfg)
+      ]
+    ]
+    $('statusGrid').innerHTML = rows
+      .map(([label, value]) => '<div><small>' + label + '</small><b>' + value + '</b></div>')
+      .join('')
+    $('liveTitle').textContent = s.energy ? '能量记录 · ' + signText(s.sign) : '连接核对 · ' + signText(s.sign)
+    $('tip').textContent = s.energy
+      ? '设备附件按说明书。图 11 的患者电路地与图 9、10 移除外部 FE 是不同要求。'
+      : '测量网络的 R 为参考端。显示器输入阻抗 > 1 MΩ。参考地与供电网保护地分开。'
+    if (s.energy)
+      $('meter').innerHTML = [1, 2]
+        .map(n => '<div>E' + n + ' <span><i id="bar' + n + '"></i></span><b id="joule' + n + '">待测</b></div>')
+        .join('')
+    else $('meter').innerHTML = '<div id="hold"></div>'
+    lastMeter = ''
+  }
+  function updateLive(s) {
+    const scaled =
+      s.pulseTime < 0.001 ? round(s.pulseTime * 1e6, 1) + ' µs' : round(s.pulseTime * 1000, 2) + ' ms'
+    const live = s.transferring
+      ? '开关 S 转换中'
+      : s.charging
+        ? '电容 ' + round((s.sign * s.capV) / 1000, 2) + ' kV'
+        : s.firing
+          ? '放电时标 ' + scaled
+          : s.title
+    if (live === lastMeter) return
+    lastMeter = live
+    $('liveClock').textContent = live
+    const v = s.reading
+    const instant = s.firing && !s.transferring
+    const u = round((s.sign * s.trace.voltage(s.pulseTime)) / 1000, 2)
+    let quick = live
+    if (instant) {
+      const prediction = !(s.energy && c.branch === null && !s.removed)
+      quick = scaled + (prediction ? ' · 100 Ω  ' + u + ' kV' : ' · 模拟采集')
+    } else if (s.energy && v.valid) {
+      if (s.key === 'compare') quick = 'E1 / E2　' + round(v.ratio, 3) + '%'
+      else if (s.key === 'remove') quick = 'E1　' + round(v.e1, 3) + ' J'
+      else if (s.key === 'prepare') quick = '无感 100 Ω · 先 E1 后 E2'
+    } else if (s.acquired && !s.energy)
+      quick = 'Y1−Y2　' + v.peak.toFixed(2) + ' V　' + (v.pass ? '≤' : '＞') + ' 1 V'
+    else if (s.key === 'prepare' && !s.energy) quick = 'PE ' + (c.pe ? '接通' : '断开') + '　外部 FE 移除'
+    else if (s.key === 'route' && !s.energy) quick = '选测　' + Defib.pointName(c)
+    else if (s.key === 'connect') quick = lineName(c) + '　' + (c.fig === 9 ? '并接' : '受激')
+    $('quick').textContent = quick
+    if (!s.energy) {
+      const held = s.acquired || (s.firing && s.progress === 1)
+      $('hold').textContent = held
+        ? 'Y1–Y2 峰值  ' + v.peak.toFixed(2) + ' V · ' + (v.pass ? '未超过' : '超过') + ' 1 V'
+        : s.firing
+          ? '同步采集 Y1–Y2 峰值…'
+          : 'Y1–Y2 等待触发'
+      return
+    }
+    for (const n of [1, 2]) {
+      const done = s.pass > n || (s.pass === n && (s.key === 'compare' || s.progress === 1))
+      const during = s.pass === n && s.firing
+      const value = done ? v['e' + n] : during && v.computed ? s.trace.joules(s.pulseTime) : null
+      $('bar' + n).style.width = (v.valid && value !== null ? (100 * value) / v.scale : 0) + '%'
+      $('joule' + n).textContent = !v.valid
+        ? '输入无效'
+        : value !== null
+          ? round(value, 2) + ' J'
+          : during
+            ? '采集中'
+            : '待测'
+    }
+  }
+  function table(host, headers, rows) {
+    const table = document.createElement('table')
+    const head = table.createTHead().insertRow()
+    for (const label of headers) {
+      const item = document.createElement('th')
+      item.textContent = label
+      head.append(item)
+    }
+    const body = table.createTBody()
+    for (const values of rows) {
+      const row = body.insertRow()
+      for (const value of values) {
+        const cell = row.insertCell()
+        if (value instanceof Node) cell.append(value)
+        else cell.textContent = value
+      }
+    }
+    host.replaceChildren(table)
+    return body
+  }
+  function showGroups() {
+    const recorded = new Set(records.map(r => r.key))
+    let seen = 0,
+      count = 0
+    const rows = groups.map((g, i) => {
+      const item = { ...c, ...g },
+        key = Defib.groupKey(item),
+        has = recorded.has(key)
+      if (has) count++
+      if (visited.has(key)) seen++
+      return [
+        i + 1,
+        lineName(item),
+        item.fig === 11 ? '按图 11' : g.pe ? '接通' : '断开',
+        Defib.pointName(item),
+        item.fig === 11 ? '两种极性各 E1 / E2' : '正、负',
+        visited.has(key) ? '播至末尾' : '—',
+        has ? '已登记' : '未记录',
+        btn(i === index ? '当前' : '载入', () => {
+          moveTo(i)
+          $('workbench').scrollIntoView({ block: 'start' })
+        })
+      ]
+    })
+    $('progress').textContent = '本例 ' + groups.length + ' 组 · 播至末尾 ' + seen + ' · 已记录 ' + count
+    $('scopeNote').textContent =
+      '本清单只针对选择的应用部分和本案例的端口。每组含两个极性。组数由设备结构决定，并非标准规定的固定次数。切换条件会复用教学参数，连播不自动登记。已独立划分的其他防除颤应用部分应另行验证。'
+    $('previous').disabled = index === 0
+    $('next').disabled = index === groups.length - 1
+    $('missing').disabled = count === groups.length
+    if (!$('batch').open) return
+    const body = table(
+      $('conditions'),
+      ['组', '受激连接', 'PE', '对象', '本组覆盖', '演示', '练习', '操作'],
+      rows
+    )
+    if (body.rows[index]) body.rows[index].className = 'selected'
+  }
+  $('batch').ontoggle = showGroups
+  const headers = [
+    '项目',
+    '案例',
+    '连接',
+    'PE',
+    '测量对象',
+    '极性',
+    '示例读数',
+    '恢复时点',
+    '恢复清单',
+    '结果',
+    '方式'
+  ]
+  function logRows() {
+    $('count').textContent = records.length + ' 组'
+    $('save').disabled = $('clear').disabled = !records.length
+    table(
+      $('log'),
+      headers,
+      records.flatMap(record => record.rows)
+    )
+  }
+  $('run').onclick = () => {
+    if (!valid()) {
+      result()
+      return
+    }
+    const choices = [c.first, -c.first]
+    const states = choices.map(sign => Defib.decision(c, sign))
+    const box = $('result')
+    box.className = states.some(x => x.state === 'bad')
+      ? 'bad'
+      : states.some(x => x.state === 'pending')
+        ? 'pending'
+        : 'good'
+    const report = choices.map((sign, i) => signText(sign) + '　' + states[i].text)
+    box.innerHTML = report.join('<br>') + '<br><small>仅记录本组练习，不能代表整机合格。</small>'
+    const mode = visited.has(Defib.groupKey(c)) ? '教学判读 · 该组曾播至末尾' : '教学判读 · 未完整播放'
+    records.unshift({
+      key: Defib.groupKey(c),
+      rows: choices.map((sign, i) => {
+        const v = Defib.readings(c, sign)
+        const energy = c.fig === 11
+        const reading = energy
+          ? 'E1 ' +
+            round(v.e1, 3) +
+            ' J / E2 ' +
+            round(v.e2, 3) +
+            ' J · ' +
+            (v.computed ? c.branch + ' Ω 模型' : '手填')
+          : v.peak.toFixed(2) + ' V'
+        return [
+          '图 ' + c.fig + ' ' + names[c.fig - 9],
+          c.shared ? 'ECG 与 IBP 共用' : 'ECG',
+          lineName(c),
+          energy ? '图 11 汇接' : c.pe ? '接通' : '断开',
+          Defib.pointName(c),
+          signText(sign),
+          reading,
+          energy ? '—' : c.delay === null ? '未声明 · 立即' : c.delay + ' s',
+          energy ? '—' : checks[sign === 1 ? 0 : 1].size + ' / 4 已核对',
+          states[i].text,
+          mode
+        ]
+      })
+    })
+    logRows()
+    showGroups()
+  }
+  $('save').onclick = () => {
+    const data = [headers, ...records.flatMap(r => r.rows)]
+    const csv = data
+      .map(row => row.map(cell => '"' + String(cell).replaceAll('"', '""') + '"').join(','))
+      .join('\r\n')
+    const a = document.createElement('a')
+    a.download = '防除颤-教学模拟.csv'
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  $('clear').onclick = () => {
+    if (records.length && confirm('仅清空本页的练习记录？')) {
+      records.length = 0
+      logRows()
+      showGroups()
+    }
+  }
+  $('checklist').innerHTML = [
+    '对照放电前的运行状态、设置和数据，检查基本安全及适用要求。',
+    '用合适的模拟信号复核 ECG 基线、心率和趋势。信号恢复不等于所有功能恢复。',
+    '对适用报警施加可复现的触发条件，复核报警状态、优先级及声光信号。',
+    '检查音频暂停、信号停用、锁存、复位和限值是否符合预期，必要时核对远端传递。'
+  ]
+    .map(t => '<label><input type="checkbox"> ' + t + '</label>')
+    .join('')
+  const boxes = [...$('checklist').querySelectorAll('input')]
+  boxes.forEach((box, i) => {
+    box.onchange = () => {
+      const set = checks[current.sign === 1 ? 0 : 1]
+      if (box.checked) set.add(i)
+      else set.delete(i)
+      syncChecks(current)
+    }
+  })
+  function syncChecks(s) {
+    const set = checks[s.sign === 1 ? 0 : 1]
+    boxes.forEach((box, i) => (box.checked = set.has(i)))
+    $('checkCount').textContent = signText(s.sign) + ' · ' + set.size + ' / ' + boxes.length + ' 已核对'
+    $('caseInfo').textContent = signText(s.sign) + ' · ' + Defib.recoveryCases[s.reading.recovery].detail
+  }
+  $('alarmCase').onclick = () => {
+    $('alarms').open = true
+    $('alarms').scrollIntoView({ block: 'start' })
+  }
+  for (const i of [3, 4, 5]) {
+    const b = btn(['应响未响', '音频暂停', '触发与复位'][i - 3], () => {
+      const at = current.sign === 1 ? 0 : 1
+      $('recover' + at).value = i
+      $('recover' + at).dispatchEvent(new Event('change'))
+      $('workbench').scrollIntoView({ block: 'start' })
+      if (i === 5) player.throughStep(current)
+    })
+    $('alarmOptions').append(b)
+  }
+  $('alarmLinks').innerHTML =
+    link(713, '附录 A · 恢复') +
+    '　<a href="https://webstore.iec.ch/en/publication/67388" target="_blank" rel="noopener">IEC 60601-1-8 版本信息</a>　<a target="_blank" rel="noopener" href="' +
+    (localDocs.alarm || 'https://eliolai.github.io/medical-alarm-atlas/') +
+    '">Alarm Atlas 报警课程 ↗</a>'
+  function alarmIndex(source, id, label, pages) {
+    if (!source) return
+    const names = ['6.1 状态与优先级', '6.3 信号生成', '6.4 延迟', '6.8 非激活', '6.9 / 6.10 复位与锁存']
+    const box = $(id)
+    box.hidden = false
+    box.append(label)
+    pages.forEach((page, i) => {
+      const a = document.createElement('a')
+      a.href = source + '#page=' + page
+      a.textContent = names[i] + ' ↗'
+      a.target = '_blank'
+      a.rel = 'noopener'
+      box.append(a)
+    })
+  }
+  alarmIndex(localDocs.alarmPdf, 'alarmRefs', 'IEC 60601-1-8 · 2006+A1:2012', [17, 19, 26, 30, 33])
+  alarmIndex(localDocs.alarmCN, 'alarmCN', '中文对读 · YY 9706.108-2021', [10, 11, 16, 20, 22])
+  restart()
+  logRows()
 }
-function refresh(keepTime=false){
- const a=mode?[$('lead').selectedIndex]:[0,1,2]
- const polarity=$('pol').selectedIndex?'−':'+'
- $('scene').hidden=diagram;$('diagram').hidden=!diagram
- $('view').textContent=diagram?'三维台架':'原理图'
- $('reset').disabled=diagram
- const bottom=mode!==2&&$('target').value==='底部金属箔'
- if(!diagram)lab.update(['CM','DM','ENERGY'][mode]+'   '+polarity,a,bottom,mode===2)
- $('foilNote').textContent=mode===2?'接入设备时，底部金属箔等规定部位接地。':bottom?'监护仪放在金属箔上，箔面积至少等于设备底面积。当前测量底部箔。':'底部金属箔保留在监护仪下。当前选测：'+$('target').value
- $('caption').innerHTML='<b style="color:#bd411c">● 施加　'+a.map(i=>leads[i]).join(' + ')+'</b>'+(mode?'<b style="color:#135899">● 接地　'+leads.filter((_,i)=>!a.includes(i)).join('、')+'</b>':'')+'<i>'+(diagram?'连接逻辑示意':'拖动旋转台架')+'</i>'
- const energy=mode===2
- $('diagram').innerHTML='<svg viewBox="0 0 600 255" fill="#16354a" font-size="16"><rect x="14" y="34" width="166" height="150" rx="12" fill="white"/><text x="33" y="64">'+polarity+'5 kV · 32 µF</text><text x="33" y="96">'+(energy?'25 mH · 11 Ω':'500 µH · ≤10 Ω')+'</text><text x="33" y="135">脉冲源</text><rect x="403" y="22" width="180" height="175" rx="12" fill="white"/><text x="437" y="50">ECG 监护仪</text><path d="M180 75H198V148" stroke="#bd411c" stroke-width="3"/><g class="device"><path d="M198 75H226 L232 69 L238 81 L244 69 L250 81 L256 75 H305V165" stroke="#bd411c" stroke-width="3"/><text x="219" y="54">'+(energy?'400':'50')+' Ω →</text>'+
- leads.map((n,i)=>'<path stroke-width="3" stroke="'+(a.includes(i)?'#bd411c':'#135899')+'" d="M403 '+(75+45*i)+'H'+(a.includes(i)?305:346)+'"/><text x="419" y="'+(81+45*i)+'">'+n+'　'+(a.includes(i)?'施加':'接地')+'</text>'+(a.includes(i)?'':'<text x="324" y="'+(81+45*i)+'">⏚</text>')).join('')+'</g><text x="183" y="165">100 Ω ↓ 地</text><g class="device"><path d="M395 200H591" stroke="#067978" stroke-width="5"/><text x="492" y="222" text-anchor="middle" font-size="14" fill="#056064">'+(energy?'底部箔 → 地':bottom?'底部箔 → 测量网络':'底部箔 · 未选测')+'</text></g><text x="20" y="248">'+(energy?'E1 接入设备　→　E2 移除设备　｜　两次均测 100 Ω 上的能量':'观察点 → 测量网络 → Y1–Y2　｜　PE '+$('pe').value+'，外部 FE 移除')+'</text></svg>'
- if(!energy)$('value').textContent=($('peak').value/100).toFixed(2)+' V'
- $('result').className=''
- $('result').textContent=energy?'先预测能量比是否达到 90%。':'先预测 Y1–Y2 是否超过 1 V，再检查恢复情况。'
- plot()
- if(keepTime===true)player.draw()
- else player.reset()
-}
-function run(){
- let verdict,reading,ok,extra='—'
- if(mode===2){
-   const x=$('e1').valueAsNumber,y=$('e2').valueAsNumber
-   if(!$('e1').validity.valid||!$('e2').validity.valid||!(x>=0&&x<=400&&y>0&&y<=400)){
-     $('result').textContent='能量请保留至多一位小数。标称模型为 0–400 J，E2 必须大于零。';return
-   }
-   ok=Math.round(x*10)*10>=9*Math.round(y*10)
-   reading=($('shunt').value?$('shunt').value+' Ω · ':'')+'E1 '+x+' J / E2 '+y+' J'
-   verdict='能量比 '+Number((100*x/y).toFixed(5))+'%　'+(ok?'达到':'低于')+' 90% 门槛。E1 至少需 '+Number((.9*y).toFixed(6))+' J。'
- }else{
-   const v=Number($('peak').value),r=$('recover').selectedIndex
-   extra=$('recover').value
-   reading=(v/100).toFixed(2)+' V'
-   ok=v<=100&&r===1
-   verdict=reading+(v>100?' 超过 1 V。':' 未超过 1 V。')+['恢复情况待核查。','恢复检查满足。','恢复异常，需要调查。'][r]
- }
- $('result').className=ok?'good':'bad'
- $('result').textContent=verdict+'仅覆盖本次设置。'
- records.unshift([names[mode],mode?$('lead').value:'三线并接',$('pol').value,mode===2?'—':$('pe').value,mode===2?'100 Ω':$('target').value,reading,extra,verdict])
- logRows()
-}
-const headings=['模拟项目','施加点','极性','PE','观察点','示例值','恢复','本次判断']
-function logRows(){
- $('count').textContent=' · '+records.length+' 条'
- $('log').innerHTML='<table>'+[headings,...records].map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>'
-}
-$('clear').onclick=()=>{if(records.length&&confirm('清空本页的演示记录？')){records=[];logRows()}}
-$('save').onclick=()=>{
- const a=document.createElement('a')
- a.download='防除颤-教学模拟.csv'
- a.href=URL.createObjectURL(new Blob(['\ufeff'+[headings,...records].map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}))
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
-}
-const refs=[
- [538,'6.2 / 8.5.5.1　先确定范围','防除颤分类适用于整个应用部分。BF、CF 本身不能证明具备防除颤能力。先查预期用途及应用部分划分，再逐个评估。'],
- [513,'7.2.10　标识与附件','查对应标识 5841、5334、5336（B、BF、CF）。若保护部分依靠患者电缆，相关插口附近需有 W001 警告，说明书需解释正确选线的重要性。见下页。'],
- [539,'8.5.5.1 a)　危险能量','外壳和已接导联连接器、信号端口、面积不小于底面的金属箔、其他应用部分及未用连接均需考虑。完全身体佩戴设备豁免此项，不能据此省略所有其他检查。已脱离设备的连接导线及其连接器另见注 1。'],
- [539,'8.5.5.1 a)　金属箔铺在哪里？','被测设备放在试验用金属箔上，箔面积至少等于设备底面积。这里从下到上依次为桌面、金属箔、监护仪。图 9、10 的底部箔和贴在非导电外壳上的箔是不同观察点。未保护接地的规定部位逐一接入测量网络。'],
- [542,'8.5.5.2 a)　为什么图 11 没画底部箔？','图 11 简化了设备。接入设备测 E1 时，正文要求 8.5.5.1 a) 所列部位接地，包含底部金属箔。测 E2 时将设备从试验电路移除。两次都测 100 Ω 负载获得的能量。'],
- [540,'图 9　共模','同一功能的患者连接并接，排除已保护接地或功能接地的连接。多功能时一次测一个功能，断开其他功能。观察隔离屏障及跨屏障耦合。'],
- [541,'图 10　差模','逐个患者连接施加，其余同一应用部分的连接接地。单连接不做此差模。预期完全在体内、彼此紧邻且可认为除颤时等电位的多连接也不做此项。'],
- [542,'8.5.5.1　条件与恢复','按说明书接网运行。除永久安装设备外，保护接地导体接通和断开分别试验（如适用），移除外部功能接地。应用部分的绝缘表面覆金属箔或适用时浸 0.9% 盐水。未保护接地的观察点逐一测量，反极性重复。Y1–Y2 峰值不超过 1 V。随附文件规定的恢复时间后检查相关要求、基本安全及基本性能。'],
- [543,'8.5.5.2　图 11 能量减少','采用说明书推荐附件，逐个应用部分或连接试验，其余同一应用部分连接接地，8.5.5.1 a) 所列部位接地。完全在体内且紧邻的多个连接视为一个。先接设备测 E1，再移除测 E2，均取无感 100 Ω 上的能量。每个极性独立验证 E1 ≥ 90% E2。'],
- [573,'8.9.1.15　绝缘距离','为满足 8.5.5.1 所需的爬电距离和电气间隙均至少 4 mm。仍要核对其他绝缘要求。8.5.4 确定工作电压时不计可能的除颤电压。'],
- [713,'附录 A　为什么检查未用接口？','联想监护仪只接 ECG，操作者同时接触未用 IBP 接口的情形。翻到下一页阅读风险解释。授课时区分附录解释和正文要求。'],
- [542,'读图练习　三个电压如何区分？','5 kV 是电容充电电压，曲线是忽略设备分流的串联 RLC 计算值。图 9、10 的 50 Ω 及图 11 的 400 Ω 位于设备支路。Y1–Y2 是观察点经过测量网络的输出，须独立测量。']]
-$('refs').innerHTML=refs.map(([p,t,s])=>'<div class="card"><b>'+t+'</b><p>'+s+'</p>'+link(p,'依据')+'</div>').join('')
-const quiz=[
- ['ECG 共模时，三个未接地的患者连接如何处理？',['只接 RA','同一功能三线并接','逐线接地'],1,'同功能并接，其他功能断开。',540],
- ['图 10 选中 LA 后，RA 和 LL 怎么处理？',['都接地','都悬空','与 LA 并接'],0,'同一应用部分剩余连接接地。',541],
- ['Y1–Y2 为 1.00 V，尚未核查恢复，能下什么结论？',['超过限值','整机合格','峰值未超限，恢复待查'],2,'还须检查基本安全和基本性能，并覆盖其余条件。',542],
- ['接入 269 J，移除 300 J，如何判断？',['满足','不足 90%'],1,'最低需要 270 J，不能先将百分比取整。',542],
- ['完全身体佩戴的设备能否据此取消所有防除颤验证？',['不能','能'],0,'豁免有明确范围，仍需评估恢复和能量减少等要求。',539],
- ['换用不含原限流元件的导联线，能直接沿用结果吗？',['可以','需重新评估'],1,'线缆可能承担保护功能，并改变分流。',514]]
-function start(){
- let done=0,right=0
- $('score').textContent='共 6 题，选择后查看依据。'
- $('questions').innerHTML=''
- quiz.forEach(([q,answers,key,why,p],i)=>{
-   const box=document.createElement('div');box.className='card'
-   box.innerHTML='<h3>'+(i+1)+'　'+q+'</h3>'+answers.map(x=>'<button>'+x+'</button>').join(' ')+'<p></p>'
-   const buttons=box.querySelectorAll('button')
-   buttons.forEach((b,j)=>b.onclick=()=>{
-     buttons.forEach(x=>x.disabled=true)
-     buttons[key].className='on'
-     if(j===key)right++
-     else b.style.background='#ffe6dc'
-     box.querySelector('p').innerHTML=(j===key?'正确。':'再看一下。')+why+' '+link(p,'依据')
-     $('score').textContent='已答 '+(++done)+' / 6　答对 '+right+' 题'
-   })
-   $('questions').append(box)
- })
-}
-$('retry').onclick=start
-start();lesson(0);logRows()
+mountLab()
