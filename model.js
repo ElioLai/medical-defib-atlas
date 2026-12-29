@@ -244,6 +244,35 @@ const Defib = (() => {
     const volts = record.sign * record.trace.voltage(t)
     return { volts, watts: (volts * volts) / load, joules: record.trace.joules(t) }
   }
+  // Keep the capacitor voltmeter and the last completed load integral distinct.
+  // The charge ramp is slowed down for instruction and is not a charge-time spec.
+  function fixtureState(s) {
+    let phase = 'idle'
+    if (s.held) phase = 'held'
+    else if (s.firing) phase = s.transferring ? 'trigger' : 'pulse'
+    else if (s.charging) phase = s.chargeProgress === 1 ? 'ready' : 'charging'
+    const [name, stage] = {
+      idle: ['待充电', -1], charging: ['机内充电', 0], ready: ['储能就绪', 1],
+      trigger: ['机内切换', 2], pulse: ['放电采集', 2], held: ['能量保持', 3]
+    }[phase]
+    const voltage = (Math.abs(s.capV) / 1000).toFixed(2)
+    const energy = s.record.energy == null ? '—' : round(s.record.energy, 3)
+    return {
+      phase,
+      stage,
+      name: s.held && !s.reading.valid ? '输入无效' : name,
+      shot: s.record.shot,
+      value: s.held ? String(energy) : voltage,
+      unit: s.held ? 'J' : 'kV',
+      level: s.held ? null : clamp(Math.abs(s.capV) / VT)
+    }
+  }
+  function stageTitle(c, row) {
+    if (c.fig !== 11 || c.method !== 'integrated') return row.title
+    if (row.key === 'charge') return row.pass === 1 ? '机内充电' : '机内再充'
+    if (row.key === 'pulse') return '放电测 E' + row.pass
+    return row.title
+  }
   // Inverse of the expanded leading edge in snapshot. The extra hold interval
   // keeps a seek to the end of the trace inside the same pulse.
   function seekPulse(row, seconds) {
@@ -299,7 +328,7 @@ const Defib = (() => {
     const conducting = firing && part >= switchTime && progress < 1
     const transferring = (charging && part < 0.07) || (firing && part < switchTime)
     const status = transferring ? 'open' : charging ? 'A' : firing ? 'B' : 'idle'
-    const charged = charging ? clamp((part - 0.07) / 0.9) : 0
+    const charged = charging ? clamp((part - 0.07) / (energy ? 0.75 : 0.9)) : 0
     const nominal = charging ? VT * (1 - Math.pow(1 - charged, 3)) : 0
     const reading = readings(c, sign)
     const trace = response(c.fig, energy && !removed ? c.branch : null)
@@ -308,8 +337,9 @@ const Defib = (() => {
     const circuit = connections(c)
     const acquired = ['read', 'recover', 'remove', 'compare'].includes(key)
     const record = capture(c, sign, key === 'remove' ? 1 : pass, reading)
-    return {
+    const state = {
       ...row,
+      title: stageTitle(c, row),
       time,
       part,
       position,
@@ -320,6 +350,7 @@ const Defib = (() => {
       removed,
       unplug,
       charging,
+      chargeProgress: charged,
       firing,
       conducting,
       transferring,
@@ -341,6 +372,8 @@ const Defib = (() => {
       peState: removed ? 'absent' : energy ? 'bonded' : c.pe ? 'closed' : 'open',
       feState: removed ? 'absent' : energy ? 'circuit-earth' : 'open'
     }
+    if (state.integrated) state.fixture = fixtureState(state)
+    return state
   }
   return {
     names,
@@ -363,6 +396,7 @@ const Defib = (() => {
     pulseDuration,
     seekPulse,
     capture,
+    stageTitle,
     sampleAt,
     readings,
     decision,

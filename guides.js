@@ -28,10 +28,15 @@ function rigGuides(host, anchors) {
         add('bottom', '底部金属箔', 'left', 0.5)
         add(e ? 'ap-earth' : 'pe', peText, 'left', 0.87, refs)
       } else add('ecg', '设备已退出回路', 'left', 0.22)
-      add(s.integrated ? 'internal' : 'screen',
-        s.integrated ? '集成工装 · 读 J' : e ? '示波器 · 负载积分' : '示波器 · Y1 − Y2', 'right', 0.14)
-      add('switch', s.charging ? 'S · 充电侧' : s.firing ? 'S · 放电侧' : '充放电开关 S', 'right', 0.414, hv)
-      add('c', '32 µF 储能', 'right', 0.884)
+      if (s.integrated) {
+        add('built-in-supply', '集成工装', 'right', 0.13)
+        add('fixture-flow', '机内充放电', 'right', 0.525, hv)
+        add('fixture-return', '工装返回端', 'right', 0.9, refs)
+      } else {
+        add('screen', e ? '示波器 · 负载积分' : '示波器 · Y1 − Y2', 'right', 0.14)
+        add('switch', s.charging ? 'S · 充电侧' : s.firing ? 'S · 放电侧' : '充放电开关 S', 'right', 0.414, hv)
+        add('c', '32 µF 储能', 'right', 0.884)
+      }
     }
     if (key === 'pickup') {
       if (!off) {
@@ -73,8 +78,8 @@ function rigGuides(host, anchors) {
     }
     if (key === 'source') {
       add('eut', off ? '设备端开路' : (e ? '400' : '50') + ' Ω 设备支路', 'left', 0.23, hv)
-      add('load', e ? '无感 100 Ω' : '100 Ω 负载', 'left', 0.57)
-      add('choke', 'RCL 限流', 'right', 0.21, hv)
+      add('load', e ? '无感 100 Ω' : '100 Ω 负载', 'left', s.integrated ? 0.675 : 0.57)
+      add('choke', s.integrated ? '机内限流充电' : 'RCL 限流', 'right', 0.21, hv)
       add('inductor', e ? '25 mH · 总串阻 11 Ω' : '500 µH · RL ≤ 10 Ω', 'left', 0.396)
       add('c', '电容幅值 ' + (s.capV / 1000).toFixed(2) + ' kV', 'right', 0.846, refs)
     }
@@ -83,6 +88,11 @@ function rigGuides(host, anchors) {
       if (s.grounded.length) add('back', '其余连接接地', 'right', 0.852, refs)
       else if (s.apart.length) add('channel-' + s.apart[0], '另一功能断开', 'right', 0.55, pe)
       else add('feed', '同功能并接', 'right', 0.728, hv)
+    }
+    if (key === 'scope' && s.integrated) {
+      add('fixture-out', off ? '设备支路已退出' : '设备端', 'left', 0.44, hv)
+      add('fixture-return', '返回端', 'left', 0.81, refs)
+      add('internal', s.held ? '单次负载能量' : '机内电容电压', 'right', 0.122)
     }
     if (key === 'scope' && !s.integrated)
       add('scope-port', e ? '高压隔离采集前端' : 'Zin > 1 MΩ', 'right', e ? 0.76 : 0.84)

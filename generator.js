@@ -26,7 +26,11 @@ function buildGenerator(k) {
     highlight,
     focus
   } = k
-  const deck = focus(pcb('脉冲发生器', [0.805, 0.058, 0.615], 0.835, 0.737, 1.005), 'source')
+  const stand = group(root, '独立脉冲源支架')
+  const board = pcb('发生器底板', [0.805, 0.058, 0.615], 0.835, 0.737, 1.005, color.ivory, stand)
+  const deck = focus(group(board, '脉冲发生器'), 'source')
+  const fixture = buildFixture(k, board)
+  let cutaway = false
   const hot = color.hot,
     ref = color.ref
   label(deck, '脉冲源  /  VT', [0.246, 0.694, 0.006], 0.246, 0.042, '#14394c')
@@ -197,9 +201,9 @@ function buildGenerator(k) {
     hot,
     0.0036
   )
-  const out = post(deck, [-0.369, 0.46], hot, 0.013)
+  const out = post(board, [-0.369, 0.46], hot, 0.013)
   label(deck, 'EUT', [-0.317, 0.464, 0.006], 0.06, 0.03)
-  const earth = post(deck, [-0.32, 0.069], ref, 0.012)
+  const earth = post(board, [-0.32, 0.069], ref, 0.012)
   const sense = group(deck, '100 Ω 两端的能量采集')
   const inside = group(deck, '无感负载内置采集')
   // The two taps terminate on one internal measuring block. Keep the load
@@ -256,7 +260,10 @@ function buildGenerator(k) {
   ])
   movable.push(s => {
     const e = Number(s.energy)
-    chargePath(s.status === 'A' ? Defib.clamp((s.part - 0.07) / 0.9) : -1)
+    stand.visible = !s.integrated
+    deck.visible = !s.integrated || cutaway
+    fixture.update(s, cutaway)
+    chargePath(s.status === 'A' ? s.chargeProgress : -1)
     dischargePath(s.conducting ? s.progress : -1)
     applyPath(s.conducting && !s.removed ? s.progress : -1)
     for (const pair of [branchLabels, inductors, switchLabels])
@@ -264,10 +271,10 @@ function buildGenerator(k) {
     sense.visible = s.energy && !s.integrated
     inside.visible = s.integrated
     nonInductive.visible = s.energy
-    if (s.firing) lever.set(A, B, Defib.clamp(s.part / 0.08))
-    else if (s.charging) lever.set(B, A, Defib.clamp(s.part / 0.07))
+    if (s.firing) lever.set(A, B, 1 - s.position)
+    else if (s.charging) lever.set(B, A, s.position)
     else lever.set(B)
-    chargeLed.material.color.set(s.charging && s.part > 0.07 ? 0xffc044 : 0x617482)
+    chargeLed.material.color.set(s.status === 'A' ? 0xffc044 : 0x617482)
     fireLed.material.color.set(s.conducting ? 0xfe5e1f : 0x617482)
     const key = s.sign + '/' + Math.round(s.capV / 10)
     cfg.update(s.energy, s)
@@ -304,7 +311,12 @@ function buildGenerator(k) {
       [0.387, 0.707, 0.016]
     ]
   ].map(path => path.map(p => world(deck, p)))
-  return { out: world(deck, out), earth: world(deck, earth), sensePaths }
+  return {
+    out: world(board, out), earth: world(board, earth), sensePaths,
+    inspect(inside) {
+      cutaway = inside
+    }
+  }
 }
 
 function buildLeads(k, source, monitor) {

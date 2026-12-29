@@ -3,7 +3,6 @@
    chassis earth or an ordinary probe being suitable is made by the model. */
 function buildReadout(k, detector, source) {
   const { group, block, bar, root, focus, world, connect, jack, screen, label, color, steel, movable } = k
-  const { unit, meter } = integratedMeter(k)
   const scope = focus(group(root, '示波器', [0.798, 0.376, -0.474]), 'scope')
   scope.scale.setScalar(1.31)
   scopeBody(k, scope)
@@ -94,7 +93,6 @@ function buildReadout(k, detector, source) {
   const display = screen(scope, [-0.098, 0.176, 0.107], 0.232, 0.15, 742, drawReadout)
   movable.push(s => {
     scope.visible = !s.integrated
-    unit.visible = s.integrated
     signal.visible = mid.visible = legend[0].visible = !s.energy
     isolated.visible = energy.visible = legend[1].visible = s.energy && !s.integrated
     const stamp = [
@@ -110,27 +108,9 @@ function buildReadout(k, detector, source) {
       s.firing ? Math.floor(s.progress * 160) : 0,
       s.reading.computed
     ].join('/')
-    if (s.integrated) meter.update(stamp, s)
-    else display.update(stamp, s)
+    if (!s.integrated) display.update(stamp, s)
   })
   return sockets
-}
-// Generic cutaway for the optional built-in meter. The back and the sloping
-// source board form one housing. No front panel, logo or controls are traced.
-function integratedMeter(k) {
-  const { group, root, focus, block, label, screen } = k
-  const unit = focus(group(root, '集成工装', [0.805, 0, -0.103]), 'scope')
-  block(unit, [0, 0.216, -0.205], [0.81, 0.426, 0.412], 0x3e596b, 0.015)
-  block(unit, [0, 0.586, -0.17], [0.812, 0.312, 0.335], 0xe3ecf0, 0.018)
-  block(unit, [0, 0.589, 0.002], [0.776, 0.267, 0.017], 0x123b4b, 0.008)
-  // Internal measurement stays with the source when the DUT is removed.
-  block(unit, [0, 0.412, 0.044], [0.793, 0.035, 0.094], 0x456679, 0.007)
-  label(unit, '集成工装', [0.225, 0.665, 0.013], 0.233, 0.052, '#e5f5fa', '#123b4b')
-  label(unit, '100 Ω   →   ∫   →   J', [0.225, 0.578, 0.013], 0.265, 0.041, '#9ef6d2', '#123b4b')
-  label(unit, '内置采集   /   示意', [0.225, 0.508, 0.013], 0.267, 0.036, '#b3d5e0', '#123b4b')
-  k.mark('internal', unit, [-0.153, 0.589, 0.014])
-  const meter = screen(unit, [-0.15, 0.589, 0.013], 0.42, 0.236, 840, drawReadout)
-  return { unit, meter }
 }
 
 function drawReadout(ctx, w, h, s) {

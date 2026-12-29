@@ -472,6 +472,12 @@ nav a,
   padding: 0;
   white-space: nowrap;
 }
+@media (max-width: 520px) {
+  #stepLabels:has(button:nth-child(7)) button {
+    font-size: 11px;
+    min-width: 0;
+  }
+}
 #stepLabels [aria-current='step'] {
   font-weight: 700;
   color: var(--teal);

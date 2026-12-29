@@ -402,10 +402,12 @@ function pause() {
   cancelAnimationFrame(handle)
   playButton()
 }
-function jumpStep(i, progress = 0) {
+function jumpStep(i, progress) {
   pause()
   idx = clamp(i, 0, steps.length - 1)
-  fraction = clamp(progress, 0, 1)
+  const sample = { charge1: 0.35, charge2: 0.35, e1: 0.8, e2: 0.8 }
+  const preview = s.mode === 'energy' && s.method === 'integrated' ? sample[steps[idx][3]] : 0
+  fraction = clamp(progress ?? preview ?? 0, 0, 1)
   paintStep(true)
   playButton()
 }
@@ -447,9 +449,14 @@ function changeField(el) {
   const name = el.dataset.field
   s[name] = el.type === 'checkbox' ? el.checked : typeof s[name] === 'number' ? Number(el.value) : el.value
   if (name === 'method') {
+    pause()
+    const current = steps[idx][3]
     steps = schedule(s)
+    const target = ({ charge1: 'load', charge2: 'remove' })[current] || current
+    idx = steps.findIndex(step => step[3] === target)
+    if (target !== current) fraction = 0
     syncChart()
-    paintStep(true)
+    renderPlayer()
     return
   }
   currentPreset = -1

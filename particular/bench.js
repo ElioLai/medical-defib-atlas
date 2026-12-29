@@ -381,7 +381,10 @@ function makeBench(container) {
       pressure = s.mode === 'press'
     const l = leadRow(s),
       pulse = ['pulse', 'e1', 'e2', 'reverse'].includes(id)
-    const disconnected = energy && ['remove', 'e2', 'read'].includes(id)
+    const disconnected = energy && ['remove', 'charge2', 'e2', 'read'].includes(id)
+    const integrated = energy && s.method === 'integrated'
+    const charging = id === 'charge1' || id === 'charge2'
+    const discharging = pulse && (!integrated || progress < 0.58)
     const ecg = isEcg(s.key) && !energy
     const final = ['read', 'leak'].includes(id)
     const output = ['read', 'restore'].includes(id)
@@ -408,15 +411,15 @@ function makeBench(container) {
     }
     monPlug.visible = cardPlug.visible = !disconnected
     monEmpty.visible = cardEmpty.visible = disconnected
-    light.material.color.set(pulse ? yellow : aqua)
+    light.material.color.set(charging || discharging ? yellow : aqua)
     bubbles.forEach((b, i) => {
       b.visible = leakage && s.bubbles === 'yes'
       const q = (progress * 1.3 + i / 7) % 1
       b.position.set(-0.046 + Math.sin(15 * q + i) * 0.011, 0.138 + q * 0.107, 0.027)
     })
     for (const { marker, path, kind } of traces) {
-      marker.visible =
-        (pulse && (!disconnected || kind === 'in')) || (ecg && ['base', 'restore'].includes(id) && kind === 'out')
+      marker.visible = (discharging && (!disconnected || (!integrated && kind === 'in'))) ||
+        (ecg && ['base', 'restore'].includes(id) && kind === 'out')
       marker.position.copy(path.getPointAt((progress * 2) % 1))
     }
     const switchState = ecg
@@ -434,6 +437,22 @@ function makeBench(container) {
           : 'S1'
     const sign = ibp ? (id === 'reverse' ? '−' : '') : s.mode === 'dm' ? '' : s.pol === 1 ? '+' : '−'
     repaint(hv, '#0a2130', (ctx, txt) => {
+      if (integrated) {
+        const first = id === 'e1' || id === 'remove'
+        const pair = s.pol === 1 ? [s.pos1, s.pos2] : [s.neg1, s.neg2]
+        const ready = charging && progress >= 0.82
+        const volts = 5 * (1 - Math.pow(1 - Math.min(1, progress / 0.82), 3))
+        const value = charging ? volts.toFixed(2) + ' kV' : id === 'load' ? '0.00 kV'
+          : discharging ? '采集中' : pair[first ? 0 : 1] + ' J'
+        const status = charging ? (ready ? '储能就绪' : '机内充电') : id === 'load' ? '待充电'
+          : discharging ? '机内放电' : '内置计量'
+        txt('集成工装', 30, 46, 42, blue)
+        txt(status, 610, 46, 42, mint, 'right', 256)
+        txt(value, 30, 142, 97, charging || discharging ? yellowText : mint)
+        txt((charging || id === 'load' ? '电容电压' : first ? 'E₁   /   100 Ω' : 'E₂   /   100 Ω') +
+          '    ·    ' + sign + ' 极性', 31, 232, 42, blue)
+        return
+      }
       txt(energy ? 'ENERGY' : ibp ? (leakage ? 'LEAK TEST' : 'PRESSURE') : 'DEFIB SIM', 30, 45, 37, blue)
       txt(switchState, 607, 46, 35, mint, 'right', 203)
       const value = leakage
@@ -462,7 +481,7 @@ function makeBench(container) {
     })
     if (!ibp)
       repaint(mux, '#193446', (ctx, txt) => {
-        txt(energy ? (s.method === 'integrated' ? '内置计量' : '高压隔离采集') : s.mode === 'cm' ? 'COMMON' : 'DIFF', 27, 47, 40, blue)
+        txt(energy ? (integrated ? '设备支路' : '高压隔离采集') : s.mode === 'cm' ? 'COMMON' : 'DIFF', 27, 47, 40, blue)
         txt(
           energy
             ? disconnected
@@ -478,7 +497,7 @@ function makeBench(container) {
         )
         txt(
           energy
-            ? s.method === 'integrated' ? '100 Ω    /    J' : 'E − F    /    u(t)'
+            ? integrated ? '患者电缆' : 'E − F    /    u(t)'
             : s.mode === 'cm'
               ? 'S3    ' + (['isolate', 'charge', 'pulse'].includes(id) ? 'CLOSED' : 'OPEN')
               : 'LEAD    ' + l.display,
@@ -528,6 +547,16 @@ function makeBench(container) {
         })
     }
     repaint(screen, '#071c2a', (ctx, txt) => {
+      if (integrated) {
+        // The receiver cannot be the meter, especially with its cable removed.
+        txt('受试设备', 52, 69, 59, blue)
+        txt('SIM  ·  ' + step[0], 1150, 69, 47, blue, 'right', 470)
+        txt(disconnected ? '已移出回路' : '设备已接入', 600, 261, 112,
+          disconnected ? dim : mint, 'center', 1040)
+        txt(disconnected ? 'C、D 断开' : 'C、D 接入', 600, 396, 59, dim, 'center', 1030)
+        txt('读数见左侧工装', 50, 535, 49, blue)
+        return
+      }
       const result = evaluate(s)
       const primary = ibp
         ? pressure
@@ -536,7 +565,7 @@ function makeBench(container) {
             ? 'DOME   /   隔膜泄漏'
             : '示波器   /   Y₁ − Y₂ 峰值'
         : energy
-          ? s.method === 'integrated' ? '集成工装   /   100 Ω' : '示波器积分   /   100 Ω'
+          ? '示波器积分   /   100 Ω'
           : s.key === '225'
             ? 'ECG   /   诊断'
             : 'ECG   /   监护'

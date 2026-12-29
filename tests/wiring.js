@@ -27,6 +27,21 @@
     const named = name => wires.filter(w => w.name === name)
     const visible = name => root.getObjectByName(name).visible
     check(visible('集成工装') === s.integrated, 'Integrated instrument mismatch')
+    check(visible('独立脉冲源支架') === !s.integrated, 'Separate source stand in integrated view')
+    check(visible('脉冲发生器') === !s.integrated, 'Exposed charging circuit in exterior view')
+    check(visible('工装封闭面板') === s.integrated, 'Tester cover mismatch')
+    if (s.integrated) {
+      check(!named('电感 L').length, 'Charging deck visible through the tester cover')
+      generator.inspect(true)
+      k.update(s, c)
+      check(visible('集成工装') && !visible('工装封闭面板'), 'Cutaway lost the tester housing')
+      const inside = []
+      root.traverseVisible(obj => inside.push(obj.name))
+      for (const part of ['脉冲发生器', '电感 L', '无感负载内置采集'])
+        check(inside.includes(part), 'Missing internal component ' + part)
+      generator.inspect(false)
+      k.update(s, c)
+    }
     check(visible('示波器') === !s.integrated, 'Scope still present on self-contained rig')
     check(visible('专用高压隔离采集前端') === (s.energy && !s.integrated), 'HV module mismatch')
     check(visible('无感负载内置采集') === s.integrated, 'Internal acquisition mismatch')

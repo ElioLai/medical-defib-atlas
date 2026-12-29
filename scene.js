@@ -11,6 +11,11 @@ const rigViews = {
   monitor: ['监护恢复', -0.761, 0.283, -0.163, 0.02, 0.639, 0.983, 0.766],
   top: ['俯视', 0, 0.12, 0, 0, 1.568, 2.84, 1.68]
 }
+// Keep both the upright readout and the sloping deck in frame in either view.
+const fixtureViews = {
+  scope: [0.805, 0.390, 0.195, 0.035, 0.67, 1.35, 1.22],
+  source: [0.805, 0.372, 0.221, 0, 1.0, 1.08, 1.12]
+}
 function laboratory(host, notifyView, fail, control) {
   if (!window.THREE || !window.EMCLab) return null
   const T = THREE,
@@ -110,7 +115,11 @@ function laboratory(host, notifyView, fail, control) {
   }
   function look(next, smooth = true) {
     if (!rigViews[next]) return
-    const to = rigViews[next].slice(1)
+    // "Source" explicitly selects the internal view of the closed fixture.
+    // The automatic tour always shows its exterior and real panel milestones.
+    source.inspect(next === 'source')
+    if (state?.integrated) k.update(state, config)
+    const to = state?.integrated && fixtureViews[next] ? [...fixtureViews[next]] : rigViews[next].slice(1)
     const from = [...pose]
     from[5] /= zoom
     from[6] /= zoom
@@ -232,9 +241,11 @@ function laboratory(host, notifyView, fail, control) {
     look,
     scale,
     update(s, c) {
+      const resizePanel = state?.integrated !== s.integrated && view === 'scope'
       state = s
       config = c
       k.update(s, c)
+      if (resizePanel) look(view, false)
       schedule()
     },
     render: schedule

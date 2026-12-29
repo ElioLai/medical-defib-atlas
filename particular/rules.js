@@ -185,22 +185,22 @@ function schedule(s) {
   if (s.mode === 'energy') {
     const p = s.pol === 1 ? [s.pos1, s.pos2] : [s.neg1, s.neg2]
     const integrated = s.method === 'integrated'
-    const acquisition = integrated ? '集成工装在内部采集负载电压并计算能量。' :
+    const acquisition = integrated ? '集成工装内置充电、储能、放电和 100 Ω 负载计量回路。' :
       '示波器经高压隔离前端观察 E、F 间电压，对 u² / 100 Ω 积分。'
-    return [
-      ['接入设备', '保留测量支路', 'C、D 接入设备和指定电缆，设备支路串联 400 Ω。' + acquisition, 'load'],
+    const rows = [
+      [integrated ? '接入' : '接入设备', '保留测量支路', 'C、D 接入设备和指定电缆，设备支路串联 400 Ω。' + acquisition, 'load'],
       [
         '测 E₁',
         polarity + '极性 · 设备接入',
-        '开关 S 经 A 充电后切到 B。' + (integrated ? '直接读取工装的单次能量' : '记录示波器对完整脉冲的积分结果') +
+        (integrated ? '机内开关转向放电，采集结束后读取工装的单次能量' : '开关 S 经 A 充电后切到 B。记录示波器对完整脉冲的积分结果') +
           ' E₁ = ' + p[0] + ' J。',
         'e1'
       ],
-      ['移去设备', '安全隔离后断开 C、D', '移去设备及其电缆。保留发生器、100 Ω 负载和 E、F 测量通道。', 'remove'],
+      [integrated ? '移去' : '移去设备', '安全隔离后断开 C、D', '移去设备及其电缆。保留发生器、100 Ω 负载和 E、F 测量通道。', 'remove'],
       [
         '测 E₂',
         polarity + '极性 · 设备移去',
-        '保留 100 Ω 负载，在相同极性下重复充放电。' + (integrated ? '工装读数' : '示波器积分值') +
+        (integrated ? '机内再次放电。100 Ω 负载保留，读取工装显示的' : '保留 100 Ω 负载，在相同极性下重复充放电。示波器积分值') +
           ' E₂ = ' + p[1] + ' J。',
         'e2'
       ],
@@ -211,6 +211,13 @@ function schedule(s) {
         'read'
       ]
     ]
+    if (integrated) {
+      rows.splice(1, 0, ['充电', polarity + '极性 · 机内充电',
+        '工装内部电源经限流支路给 32 µF 电容充电。面板显示电容电压幅值（kV），本次能量待测。', 'charge1'])
+      rows.splice(4, 0, ['再充', polarity + '极性 · 同机再充电',
+        '设备支路已断开。保持原极性，使用同一台集成工装内的充电电路重新储能。', 'charge2'])
+    }
+    return rows
   }
   if (s.mode === 'press')
     return [

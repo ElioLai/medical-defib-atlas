@@ -89,9 +89,12 @@ function mountLab() {
   function updateMethod() {
     $('methods').hidden = c.fig !== 11
     for (const b of methodButtons) b.setAttribute('aria-pressed', String(c.method === b.dataset.method))
-    $('cameras').querySelector('[data-key="scope"]').textContent = c.fig === 11 ? methodName() : '示波器'
-    if (c.fig === 11) $('methodHint').textContent = c.method === 'integrated'
-      ? '部分市售工装内置采集与积分，直接读 J。此处展示通用功能，按同一判据比较。'
+    const integrated = c.fig === 11 && c.method === 'integrated'
+    $('cameras').querySelector('[data-key="scope"]').textContent = integrated ? '工装面板' :
+      c.fig === 11 ? methodName() : '示波器'
+    $('cameras').querySelector('[data-key="source"]').textContent = integrated ? '机内剖视' : '脉冲源'
+    if (c.fig === 11) $('methodHint').textContent = integrated
+      ? '充电、储能、放电与计量均在工装内。点「工装面板」看 kV 与 J，点「机内剖视」看内部电路。'
       : '专用高压隔离前端采集 100 Ω 负载电压。点「读数回放」，查看示波器如何计算 J。'
   }
   function changeMethod(method) {
@@ -99,6 +102,7 @@ function mountLab() {
     // A teaching view only. Preserve the clock, case, values and polarity.
     c.method = method
     updateMethod()
+    if (!$('follow').checked && view === 'source') camera('scope', false)
     player.draw(true)
   }
   const btn = (title, action) => {
@@ -141,6 +145,11 @@ function mountLab() {
     else rig.look(key, smooth)
   }
   function autoView(s) {
+    if (s.integrated) {
+      if (s.key === 'remove') return s.part < 0.14 ? 'scope' : 'overview'
+      if (s.key === 'compare' && s.part > 0.57) return 'overview'
+      if (s.charging || s.firing || s.camera === 'source' || s.key === 'compare') return 'scope'
+    }
     if (s.key === 'prepare' && !s.reverse) return s.part < 0.46 ? 'overview' : 'earth'
     if (s.key === 'route' && s.part > 0.52) return 'network'
     // Show the pulse while the trace is still sweeping, not just the held value.
@@ -590,7 +599,9 @@ function mountLab() {
       .map(([label, value]) => '<div><small>' + label + '</small><b>' + value + '</b></div>')
       .join('')
     $('liveTitle').textContent = s.energy ? '能量记录 · ' + signText(s.sign) : '连接核对 · ' + signText(s.sign)
-    $('tip').textContent = s.energy
+    $('tip').textContent = s.integrated
+      ? 'E₁ 和 E₂ 各有一次机内充电和放电。kV 表示储能电容电压，J 表示内置 100 Ω 负载获得的能量。'
+      : s.energy
       ? '按说明书选附件并核对接地。图 11 测量 100 Ω 负载能量。示波器积分和内置计量均按每种极性分别比较。'
       : '测量网络的 R 为参考端。显示装置输入阻抗 > 1 MΩ。示波器读 Y₁−Y₂ 峰值，参考地与供电网保护地分开。'
     if (s.energy)
@@ -610,8 +621,10 @@ function mountLab() {
         : s.firing
           ? '放电时标 ' + scaled
           : s.title
-    if (live === lastMeter) return
-    lastMeter = live
+    // The voltage can already round to 5.00 kV just before the ready indication.
+    const stamp = s.integrated ? [live, s.fixture.phase, s.fixture.value].join('/') : live
+    if (stamp === lastMeter) return
+    lastMeter = stamp
     $('liveClock').textContent = live
     const v = s.reading
     const instant = s.firing && !s.transferring
@@ -631,6 +644,8 @@ function mountLab() {
     else if (s.key === 'prepare' && !s.energy) quick = 'PE ' + (c.pe ? '接通' : '断开') + '　外部 FE 移除'
     else if (s.key === 'route' && !s.energy) quick = '选测　' + Defib.pointName(c)
     else if (s.key === 'connect') quick = lineName(c) + '　' + (c.fig === 9 ? '并接' : '受激')
+    if (s.integrated && (s.charging || s.firing))
+      quick = s.fixture.name + ' · ' + s.fixture.value + ' ' + s.fixture.unit
     $('quick').textContent = quick
     if (!s.energy) {
       const held = s.acquired || (s.firing && s.progress === 1)
@@ -649,7 +664,7 @@ function mountLab() {
       $('joule' + n).textContent = !v.valid
         ? '输入无效'
         : value !== null
-          ? round(value, 2) + ' J'
+          ? round(value, s.integrated ? 3 : 2) + ' J'
           : during
             ? '采集中'
             : '待测'

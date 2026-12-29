@@ -110,12 +110,23 @@ def exercise(t):
     assert "工装" in t.inner_text("#caption") and "集成工装" in t.inner_text("#logic")
     assert "method=integrated" in t.get_attribute("#plotbox a","href")
     assert t.inner_text("#verdict") == initial_verdict
+    assert t.locator("#stepLabels button").count() == 7
+    step(1)
+    assert "工装内部电源" in t.inner_text("#caption")
+    assert "内置高压源" in t.inner_text("#logic")
+    step(4)
+    assert "重新储能" in t.inner_text("#caption")
+    assert "已移去" in t.inner_text("#logic")
+    step(5)
+    assert "E₂" in t.inner_text("#caption") and "100 Ω" in t.inner_text("#caption")
     click("#records")
     click("[data-record=import]")
     assert "集成工装" in t.locator("[data-cell=note]").first.input_value()
     t.keyboard.press("Escape")
     select("method", "scope")
     assert "method=scope" in t.get_attribute("#plotbox a","href")
+    assert t.locator("#stepLabels button").count() == 5
+    assert "E₂" in t.inner_text("#caption")
     preset(0)
     verdict(True)
     preset(1)

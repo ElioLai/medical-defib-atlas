@@ -76,7 +76,7 @@ function rigGeometry(root) {
       }
     }
   }
-  function pcb(name, pos, w, h, angle, material = color.ivory) {
+  function pcb(name, pos, w, h, angle, material = color.ivory, stand = root) {
     const board = group(root, name, pos)
     board.rotation.x = -angle
     block(board, [0, h / 2, -0.019], [w, h, 0.038], color.ink, 0.009)
@@ -88,8 +88,8 @@ function rigGeometry(root) {
       }
       const top = world(board, [x, h * 0.84, -0.039])
       if (top[1] > 0.04) {
-        bar(root, [top[0], 0.005, top[2]], top, 0.012, kit.steel)
-        block(root, [top[0], 0.008, top[2]], [0.064, 0.016, 0.078], kit.rubber, 0.005)
+        bar(stand, [top[0], 0.005, top[2]], top, 0.012, kit.steel)
+        block(stand, [top[0], 0.008, top[2]], [0.064, 0.016, 0.078], kit.rubber, 0.005)
       }
     }
     contact(root, [pos[0], 0.001, pos[2] - h * Math.sin(angle) * 0.5], w * 1.15, h * Math.sin(angle) + 0.16, 0.55)

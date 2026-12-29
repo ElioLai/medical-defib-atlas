@@ -45,4 +45,17 @@ with sync_playwright() as p:
     assert tab.inner_text("#count") == "0 组"
     assert not errors and not tab.is_visible("#feedback"), errors
     print("PASS – three animated circuits, two polarities each, no automatic measurements")
+    tab.click("#methods [data-method=integrated]")
+    tab.click("#play")
+    tab.wait_for_function("document.querySelector('#play').getAttribute('aria-pressed')==='false'", timeout=90000)
+    states = tab.evaluate("window.readTour()")
+    for polarity in ("正极性", "负极性"):
+        rows = [r for r in states if "图 11" in r and polarity in r]
+        for phase in ("机内充电", "放电测 E1", "机内再充", "放电测 E2"):
+            assert any(phase in r and "工装面板" in r for r in rows), (phase, rows)
+        assert not any("机内剖视" in r for r in rows), rows
+    assert "能量保持" in tab.inner_text("#recordState")
+    assert tab.inner_text("#count") == "0 组"
+    assert not errors and not tab.is_visible("#feedback"), errors
+    print("PASS – both polarities use the closed tester panel for both charge and discharge cycles")
     browser.close()

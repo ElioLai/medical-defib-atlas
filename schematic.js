@@ -103,7 +103,7 @@ function circuitView(host, choose) {
         line(`M305 ${y - 6}H${s.removed ? 336 : 399}`, s.removed ? faint : earth)
     })
     svg += line('M399 84V257', earth) + gnd(399, 257) + txt(392, 60, s.removed ? '退出回路' : '接地汇接', earth)
-    const title = s.integrated ? '集成工装 · 内置采集与积分 → 单次能量 / J'
+    const title = s.integrated ? '集成工装 · 机内充电 → 储能 → 放电 → 计量'
       : '示波器 · 高压隔离采集 → E = ∫ u²(t) / 100 Ω dt'
     svg += frame(516, 12, 710, 304) + txt(545, 47, title, ink, 21, 'start')
     for (const i of [1, 2]) {
@@ -128,13 +128,14 @@ function circuitView(host, choose) {
       233,
       s.key === 'compare' && v.valid
         ? 'E1 / E2 = ' + Defib.round(v.ratio, 4) + '%'
-        : '同一极性分别放电，先 E1 再 E2。',
+        : s.integrated ? '电容电压 kV  /  负载能量 J' : '同一极性分别放电，先 E1 再 E2。',
       ink,
       21,
       'start'
     )
+    if (s.integrated) svg += '<text id="fixtureMeter" x="1198" y="233" font-size="22" text-anchor="end" fill="' + teal + '"></text>'
     const note = !v.computed ? '手填示例 · 无原始采样。两种极性分别比较。' :
-      s.integrated ? '读取本次脉冲的焦耳数。两种极性分别比较。' :
+      s.integrated ? '仅移去受试设备与附件。第二次仍用机内充电和计量回路。' :
       '测无感负载电压，不使用图 9、10 的 Y1–Y2 网络。'
     svg += txt(553, 280, note, ink, 19, 'start')
     return svg
@@ -195,7 +196,14 @@ function circuitView(host, choose) {
   }
   function generator(s) {
     const e = s.energy
-    let svg =
+    let svg = ''
+    if (s.integrated) {
+      svg += '<rect x="651" y="329" width="577" height="378" rx="14" fill="#f0faf8" stroke="' +
+        teal + '" stroke-width="2.5" stroke-dasharray="8 5"/>' +
+        txt(670, 354, '集成工装内部', teal, 17, 'start') +
+        txt(1200, 354, '内置高压电源及充电支路', teal, 16, 'end')
+    }
+    svg +=
       line('M572 405H663 M747 405H903', hot, 3) +
       element(663, 394, 84, 22) +
       txt(705, 381, e ? '400 Ω' : '50 Ω', hot, 20) +
@@ -295,6 +303,12 @@ function circuitView(host, choose) {
       resize()
     }
     const fill = host.querySelector('#activeFill')
+    if (s.integrated) {
+      const f = s.fixture
+      const meter = host.querySelector('#fixtureMeter')
+      const text = f.name + ' · ' + f.value + ' ' + f.unit
+      if (meter.textContent !== text) meter.textContent = text
+    }
     if (fill) {
       const energy = s.trace.joules(s.pulseTime)
       fill.setAttribute('width', (400 * energy) / s.reading.scale)

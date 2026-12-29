@@ -34,7 +34,7 @@ function capturePlayback(player, changeMethod) {
   $('atPeak').onclick = () => seek(state.record.trace.peakTime, state.sign, state.record.shot, true)
   $('wholePulse').onclick = () => seek(duration)
   $('replayCapture').onclick = () => {
-    if (player.playing() && state.firing && !state.held) {
+    if (player.playing() && (state.firing || state.charging) && !state.held) {
       player.pause()
       player.draw()
       return
@@ -42,7 +42,10 @@ function capturePlayback(player, changeMethod) {
     enlarged = false
     const row = pulse(state.sign, state.record.shot)
     player.stop()
-    player.jump(row.start)
+    const start = state.integrated
+      ? Defib.timeline(config).rows.find(item => item.key === 'charge' && item.sign === row.sign && item.pass === row.pass)
+      : row
+    player.jump(start.start)
     player.throughStep(row)
   }
   function setUp(s, c, preview) {
@@ -51,12 +54,13 @@ function capturePlayback(player, changeMethod) {
     $('shotSelect').hidden = $('otherMethod').hidden = !s.energy
     $('integralStudy').hidden = !integral
     $('otherMethod').textContent = s.integrated ? '切回示波器积分' : '对照集成工装'
-    $('playbackTitle').textContent = s.integrated ? '集成工装 · 单次读数' : '示波器 · 读数回放'
+    $('playbackTitle').textContent = s.integrated ? '集成工装 · 机内充放电' : '示波器 · 读数回放'
     $('replayCapture').disabled = !s.reading.valid || $('play').disabled
-    $('replayCapture').textContent = player.playing() && s.firing && !s.held ? 'Ⅱ 暂停回放' : '▶ 回看本次放电'
+    $('replayCapture').textContent = player.playing() && (s.firing || s.charging) && !s.held
+      ? 'Ⅱ 暂停回放' : s.integrated ? '▶ 回放机内充放电' : '▶ 回看本次放电'
     for (const b of signs) b.setAttribute('aria-pressed', String(Number(b.dataset.sign) === s.sign))
     for (const b of shots) b.setAttribute('aria-pressed', String(Number(b.dataset.shot) === s.record.shot))
-    $('recordState').textContent = !s.reading.valid ? '输入无效' : manual ? '手填示例' :
+    $('recordState').textContent = !s.reading.valid ? '输入无效' : manual ? '手填示例' : s.integrated ? s.fixture.name :
       preview ? '示例预览' : s.held ? '捕获完成' : s.conducting ? (player.playing() ? '放电采集' : '暂停回看') : '等待触发'
     if (!s.energy) {
       $('pathName').textContent = '观察点 → 测量网络 → 示波器'
@@ -64,12 +68,12 @@ function capturePlayback(player, changeMethod) {
       $('traceCaption').textContent = '整流后的包络示意 · 虚线为 1 V · 时间轴未标定'
       $('captureCue').textContent = '在「本组示例」调节峰值，比较 1.00 V 与 1.01 V。轮廓仅帮助辨认峰值，不能从 100 Ω 负载电压推得。峰值满足后还需核查恢复。'
     } else {
-      $('pathName').textContent = s.integrated ? '内置采集 → 内部积分 → 读 J' : '负载电压 → 瞬时功率 → 累积能量'
+      $('pathName').textContent = s.integrated ? '机内充电 → 电容储能 → 放电计量' : '负载电压 → 瞬时功率 → 累积能量'
       $('methodNote').textContent = s.integrated
-        ? '市售部分工装把脉冲源、100 Ω 负载、采集和能量计算集于一机。此处演示直接读取单次能量。使用前须核对实际功能、适用配置及校准范围。'
+        ? '一台工装内置高压电源、限流充电、储能电容、放电整形、100 Ω 负载和计量电路。两次都先看电容电压（kV），再读负载能量（J）。动画自动换显，实际触发和调读方式以工装说明书为准。'
         : '用适配的高压隔离采集前端获取无感 100 Ω 两端的 u(t)。示波器按 P = u² / 100 Ω 计算功率，对完整脉冲积分得到 E。不能用 Y₁−Y₂ 或单个峰值替代。'
       $('traceCaption').textContent = manual ? '手填焦耳数 · 无原始波形，不能反推积分' : s.integrated
-        ? '通用功能示意 · 显示单次能量，保留比另行计算'
+        ? '通用工装 · 充电看电容电压，放电后读单次能量'
         : '上轨电压 · 下轨阴影为功率积分 · ' + (enlarged ? '前沿放大 0.4 ms / 格' : '横轴 4 ms / 格')
     }
     const labels = !s.energy ? ['测量网络', '峰值限值', '本次峰值'] :
@@ -113,21 +117,22 @@ function capturePlayback(player, changeMethod) {
   function draw(s, c) {
     state = s
     config = c
-    const preview = !player.playing() && s.key === 'prepare'
+    const preview = !s.integrated && !player.playing() && s.key === 'prepare'
     if (!s.conducting || s.pulseTime > 0.00401 || player.playing()) enlarged = false
     const stamp = [Defib.groupKey(c), c.branch, s.sign, s.key, s.record.kind, s.record.shot,
-      s.reading.valid, s.held, s.conducting, enlarged, player.playing(), $('play').disabled].join('/')
+      s.reading.valid, s.held, s.conducting, s.fixture?.phase, enlarged, player.playing(), $('play').disabled].join('/')
     if (stamp !== previous) {
       setUp(s, c, preview)
       previous = stamp
     }
-    const frame = [stamp, s.reading.e1, s.reading.e2, s.reading.peak, s.pulseTime].join('/')
+    const frame = [stamp, s.reading.e1, s.reading.e2, s.reading.peak, s.pulseTime, s.fixture?.value].join('/')
     if (frame === lastFrame) return
     lastFrame = frame
     const point = preview || s.held
       ? { held: true, time: duration, fraction: 1 }
       : livePoint(s)
     point.span = enlarged ? 0.004 : duration
+    point.fixture = s.fixture
     point.reference = enlarged
     drawInstrument(ctx, canvas.width, canvas.height, s.record, point)
     const readings = values(s, point, preview)
@@ -135,7 +140,8 @@ function capturePlayback(player, changeMethod) {
     readings.forEach((text, i) => {
       if (fields[i].textContent !== text) fields[i].textContent = text
     })
-    canvas.setAttribute('aria-label', $('traceCaption').textContent + '。' + readings.join('，'))
+    const panel = s.integrated ? s.fixture.name + ' ' + s.fixture.value + ' ' + s.fixture.unit + '。' : ''
+    canvas.setAttribute('aria-label', $('traceCaption').textContent + '。' + panel + readings.join('，'))
   }
   return { draw }
 }

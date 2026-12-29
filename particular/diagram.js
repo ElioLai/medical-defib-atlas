@@ -7,8 +7,9 @@ function diagram(s, step) {
   const row = leadRow(s)
   const on = ['base', 'restore', 'read'].includes(id),
     pulse = ['pulse', 'reverse', 'e1', 'e2'].includes(id),
-    charging = id === 'charge'
-  const removed = energy && ['remove', 'e2', 'read'].includes(id)
+    charging = ['charge', 'charge1', 'charge2'].includes(id)
+  const integrated = energy && s.method === 'integrated'
+  const removed = energy && ['remove', 'charge2', 'e2', 'read'].includes(id)
   const fg = '#d6e8f6',
     muted = '#99b5c9',
     accent = '#55e6c2',
@@ -178,7 +179,11 @@ function diagram(s, step) {
     // The patient return is isolated from the reference lead during common-mode injection.
     const s1 = energy ? 'S' : 'S₁'
     const chargeColor = charging ? amber : muted
-    unit(16, 97, 119, 74, '高压源', (s.mode === 'dm' ? '' : s.pol === 1 ? '+' : '−') + '5 kV', chargeColor)
+    if (integrated) {
+      path('M6 70H603V293H6Z', '#59b7ac', 1.7, '7 6')
+      text(310, 94, '集成工装内部  ·  充电 / 储能 / 放电 / 计量', accent, 16)
+    }
+    unit(16, 97, 119, 74, integrated ? '内置高压源' : '高压源', (s.mode === 'dm' ? '' : s.pol === 1 ? '+' : '−') + '5 kV', chargeColor)
     path('M135 130H211', chargeColor)
     box(151, 121, 39, 18, chargeColor, paper, 0)
     text(170, 111, 'Rᵥ', chargeColor, 16)
@@ -226,7 +231,8 @@ function diagram(s, step) {
       text(
         430,
         47,
-        removed ? 'E₂   ·   移去设备，测量支路保留' : 'E₁   ·   包含患者电缆的设备支路接入',
+        charging ? (removed ? 'E₂ · 同机再充电，受试设备已移去' : 'E₁ · 机内充电，受试设备接入') :
+          removed ? 'E₂   ·   移去设备，测量支路保留' : 'E₁   ·   包含患者电缆的设备支路接入',
         accent,
         21
       )

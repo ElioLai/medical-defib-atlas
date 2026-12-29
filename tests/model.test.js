@@ -285,6 +285,40 @@ test('Only the scope load channel has physical u(t), P(t) and partial energy sam
   }
 })
 
+test('The enclosed tester charges again and reports J only after each capture', () => {
+  const c = { ...D.initial(11), method: 'integrated' }
+  assert.equal(moment(D.initial(11), 'charge').fixture, undefined)
+  for (const sign of [1, -1]) {
+    const idle = moment(c, 'prepare', 0.5, 1, sign).fixture
+    assert.equal(idle.phase, 'idle')
+    assert.equal(idle.stage, -1)
+    for (const pass of [1, 2]) {
+      const charge = moment(c, 'charge', 0.3, pass, sign)
+      assert.equal(charge.removed, pass === 2)
+      assert.equal(charge.fixture.shot, pass)
+      assert.equal(charge.fixture.phase, 'charging')
+      assert.equal(charge.fixture.unit, 'kV')
+      assert.ok(+charge.fixture.value > 0 && +charge.fixture.value < 5)
+      const ready = moment(c, 'charge', 0.91, pass, sign).fixture
+      assert.equal(ready.phase, 'ready')
+      assert.equal(ready.value, '5.00')
+      assert.equal(ready.unit, 'kV')
+      const trigger = moment(c, 'pulse', 0.04, pass, sign)
+      assert.equal(trigger.fixture.phase, 'trigger')
+      assert.equal(trigger.status, 'open')
+      const pulse = moment(c, 'pulse', 0.5, pass, sign).fixture
+      assert.equal(pulse.phase, 'pulse')
+      assert.equal(pulse.unit, 'kV')
+      const held = moment(c, 'pulse', 0.99, pass, sign).fixture
+      assert.equal(held.phase, 'held')
+      assert.equal(held.shot, pass)
+      assert.equal(held.unit, 'J')
+      assert.equal(held.value, String(D.round(D.readings(c, sign)['e' + pass], 3)))
+      assert.deepEqual(moment(c, pass === 1 ? 'remove' : 'compare', 0.8, 2, sign).fixture, held)
+    }
+  }
+})
+
 test('Scrubbing preserves polarity and shot. E1 stays on screen during removal', () => {
   for (const first of [1, -1]) {
     const c = { ...D.initial(11), first }

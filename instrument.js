@@ -1,11 +1,14 @@
 /* One drawing for the scope texture and the enlarged playback. The detector
    envelope is illustrative. Only the load channel uses physical RLC samples. */
 function drawInstrument(ctx, width, height, record, point) {
+  if (point.fixture) {
+    drawFixturePanel(ctx, width, height, record, point.fixture)
+    return
+  }
   ctx.save()
   ctx.scale(width / 800, height / 450)
   const mint = '#71f1c2', amber = '#ffc165', blue = '#91dcef', pale = '#d4e9ee'
   const peak = record.kind === 'peak'
-  const direct = record.kind === 'integrated'
   const manual = !peak && !record.trace
   const ready = point.held
   const active = point.active || ready
@@ -30,15 +33,14 @@ function drawInstrument(ctx, width, height, record, point) {
   ctx.fillRect(0, 0, 800, 450)
   ctx.fillStyle = '#10374b'
   ctx.fillRect(0, 0, 800, 76)
-  const title = peak ? 'Y₁ − Y₂   /   PEAK' : (direct ? '内置计量' : '100 Ω   /   MATH') + '    E' + record.shot
+  const title = peak ? 'Y₁ − Y₂   /   PEAK' : '100 Ω   /   MATH    E' + record.shot
   label(28, 53, title, 42, blue, 'left', 570)
   label(770, 53, polarity, 39, amber, 'right')
-  if (direct || manual) {
+  if (manual) {
     label(400, 145, record.shot === 1 ? '接入设备' : '移去设备', 41, pale, 'center')
     const value = ready && record.energy !== null ? Defib.round(record.energy, 3) : '—'
     label(400, 285, value + ' J', 113, mint, 'center', 730)
-    const status = manual ? '手填示例 · 无采样数据' : ready ? '单次读数 · 保持' : active ? '采集中' : '等待触发'
-    label(400, 393, status, 43, pale, 'center')
+    label(400, 393, '手填示例 · 无采样数据', 43, pale, 'center')
     ctx.restore()
     return
   }
@@ -114,5 +116,45 @@ function drawInstrument(ctx, width, height, record, point) {
 }
 
 function livePoint(s) {
-  return { active: s.conducting, held: s.held, time: s.pulseTime, fraction: s.progress }
+  return { active: s.conducting, held: s.held, time: s.pulseTime, fraction: s.progress, fixture: s.fixture }
+}
+
+// The large replay and the instrument on the bench share the same indication.
+function drawFixturePanel(ctx, width, height, record, fixture) {
+  ctx.save()
+  ctx.scale(width / 800, height / 450)
+  const held = fixture.phase === 'held'
+  const accent = held ? '#75efc2' : '#ffcc75'
+  const { stage } = fixture
+  const label = (x, y, text, size, color, align = 'center', limit = 730) => {
+    ctx.fillStyle = color
+    ctx.textAlign = align
+    ctx.font = 'bold ' + size + 'px Arial, "Microsoft YaHei", sans-serif'
+    ctx.fillText(text, x, y, limit)
+  }
+  ctx.fillStyle = '#072334'
+  ctx.fillRect(0, 0, 800, 450)
+  ctx.fillStyle = '#10374b'
+  ctx.fillRect(0, 0, 800, 78)
+  label(31, 54, fixture.name + '   /   E' + fixture.shot, 44, '#c1f0f9', 'left')
+  label(764, 54, record.sign === 1 ? '正极性' : '负极性', 39, '#e0f0fb', 'right')
+  label(400, 142, held ? '100 Ω 负载能量' : '机内电容电压', 45, '#d6e7ed')
+  label(400, 278, fixture.value + ' ' + fixture.unit, 127, accent, 'center', 724)
+  if (held) {
+    const source = !record.trace ? '手填示例' : fixture.shot === 1 ? '接入设备' : '移去设备'
+    label(400, 340, source + '  ·  单次读数', 36, '#a4c8d7')
+  } else {
+    for (let i = 0; i < 32; i++) {
+      ctx.fillStyle = i < Math.round(fixture.level * 32) ? accent : '#214456'
+      ctx.fillRect(49 + i * 22, 308, 17, 23)
+    }
+  }
+  const phases = ['充电', '储能', '放电', '计量']
+  phases.forEach((title, index) => {
+    const x = 19 + 192 * index
+    ctx.fillStyle = stage === index ? accent : '#173b4c'
+    ctx.fillRect(x, 369, 184, 65)
+    label(x + 92, 415, title, 39, index === stage ? '#092839' : '#acd1da')
+  })
+  ctx.restore()
 }

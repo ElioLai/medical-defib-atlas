@@ -234,7 +234,11 @@ verbose => {
               inspect(Defib.snapshot(c, plan, time), c)
               if (fig === 11) {
                 const integrated = { ...c, method: 'integrated' }
-                inspect(Defib.snapshot(integrated, plan, time), integrated)
+                const state = Defib.snapshot(integrated, plan, time)
+                inspect(state, integrated)
+                generator.inspect(true)
+                inspect(state, integrated)
+                generator.inspect(false)
               }
             }
             inspectAt(pulse.start + 1.3)

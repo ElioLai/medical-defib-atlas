@@ -28,10 +28,16 @@ function createPlayer(onFrame, onEnd) {
     box.replaceChildren()
     for (const row of items) {
       const b = document.createElement('button')
-      b.textContent = row.title
+      b.textContent = Defib.stageTitle(cfg, row)
       b.dataset.start = row.start
-      const offset = { pulse: 1.76, charge: 2.55, remove: 2.55, connect: 2.1, route: 2.35 }
-      b.onclick = () => jump(row.start + (offset[row.key] ?? 0.05))
+      const integrated = cfg.fig === 11 && cfg.method === 'integrated'
+      const offset = { pulse: 1.76, charge: integrated ? 1.24 : 2.55, remove: 2.55, connect: 2.1, route: 2.35 }
+      // A manual E1/E2 selection should show the captured joules. Playback
+      // still traverses the entire charge, transfer and discharge interval.
+      const sample = integrated && row.key === 'pulse'
+        ? Defib.seekPulse(row, Defib.pulseDuration)
+        : row.start + (offset[row.key] ?? 0.05)
+      b.onclick = () => jump(sample)
       box.append(b)
     }
   }
@@ -172,7 +178,7 @@ function describe(s, c) {
       )
     return s.energy
       ? '按说明书选附件。先接设备测 E₁，移去设备再测 E₂。' +
-        (s.integrated ? '本例由工装内置计量模块显示每次放电的焦耳数。' : '示波器经专用高压隔离前端采集无感 100 Ω 负载电压。')
+        (s.integrated ? '工装内置高压电源、充电电路、储能电容、放电回路和计量模块。' : '示波器经专用高压隔离前端采集无感 100 Ω 负载电压。')
       : '确认防除颤应用部分及附件。监护仪接网运行，记录基线。PE ' +
           (c.pe ? '接通' : '断开') +
           '，移除外部 FE 连接。'
@@ -196,6 +202,9 @@ function describe(s, c) {
     )
   }
   if (s.key === 'charge') {
+    if (s.integrated)
+      return (s.pass === 2 ? '设备已移去，原工装保持同一极性，再次' : '工装内部') +
+        '经限流支路给 32 µF 电容充电。面板的 kV 表示电容电压幅值。此时尚未取得本次负载能量。'
     return (
       (s.removed ? '设备已经退出。' : '') +
       'S 在充电侧' +
@@ -206,13 +215,15 @@ function describe(s, c) {
     )
   }
   if (s.key === 'pulse') {
+    if (s.integrated)
+      return '机内切换断开充电源，储能电容经整形回路放电。' +
+        (s.removed ? '受试设备已移去，' : '受试设备仍接入，') +
+        '工装对内置 100 Ω 负载计量，结束后读 ' + (s.pass === 1 ? 'E₁' : 'E₂') + '（J）。'
     if (s.energy)
       return (
         'S 从 A 转至 B，断开充电源。' +
         (s.removed ? '设备支路开路，只保留负载。' : '设备支路与 100 Ω 负载并联。') +
-        (!v.computed ? '使用手填的示例能量 ' : s.integrated
-          ? '工装内置采集和积分模块，放电结束后读取 '
-          : '示波器采集 u(t)，对 u²(t) / 100 Ω 积分，取得 ') +
+        (!v.computed ? '使用手填的示例能量 ' : '示波器采集 u(t)，对 u²(t) / 100 Ω 积分，取得 ') +
         (s.removed ? 'E2' : 'E1') +
         '。'
       )
@@ -238,6 +249,8 @@ function describe(s, c) {
       Defib.recoveryCases[v.recovery].detail +
       (s.reverse ? '汇总两种极性，再换工况。' : '下一轮反转 VT。')
     )
+  if (s.key === 'remove' && s.integrated)
+    return '面板保持 E₁。确认储能释放后，仅移去受试设备及其附件。充电电路、100 Ω 负载与计量模块都留在同一台工装内。'
   if (s.key === 'remove')
     return '保留已采集的 E1。确认储能释放后，移除设备支路及其接地连接。保留原 100 Ω 负载和极性。'
   return (
