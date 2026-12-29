@@ -17,15 +17,32 @@ function laboratory(host){
  for(const x of [-.34,.34])contact(scene,[x,.002,-.055],.68,.42,.76)
  const display=texture(800,220)
  panel(scene,[-.34,.196,.073],[.445,.121],display,true)
- const wires=[]
+ const wires=[],pulses=[],sockets=new T.Group()
+ scene.add(sockets)
+ const core=new T.MeshBasicMaterial({color:0xfff5a6})
+ const glow=new T.MeshBasicMaterial({color:0xff9819,transparent:true,opacity:.38,depthWrite:false})
+ const bead=new T.SphereGeometry(.012,16,12)
+ const halo=new T.SphereGeometry(.021,16,12)
  for(let i=0;i<3;i++){
    const x=-.49+i*.15,u=.22+i*.12
-   const start=jack(scene,[x,.081,.074],[0,0,1],k.steel)
-   const end=jack(scene,[u,.065,.029],[0,0,1],k.steel)
+   const start=jack(sockets,[x,.081,.074],[0,0,1],k.steel)
+   const end=jack(sockets,[u,.065,.029],[0,0,1],k.steel)
    wires.push(route(scene,[start,[x,.04,.21],[x+.09,.009,.31-i*.045],[u-.06,.009,.27-i*.04],[u,.03,.16],end],.006,0x263746))
+   const wire=wires[i]
+   wire.material=wire.material.clone()
+   const trail=new T.Group()
+   for(let j=0;j<8;j++){
+     const dot=new T.Mesh(bead,core)
+     dot.add(new T.Mesh(halo,glow))
+     dot.scale.setScalar(1-j*.09)
+     trail.add(dot)
+   }
+   scene.add(trail)
+   pulses.push(trail)
    const label=texture(120,42,c=>{c.fillStyle='#182c42';c.fillRect(0,0,120,42);c.fillStyle='white';c.font='bold 34px Arial';c.fillText(['RA','LA','LL'][i],35,33)})
    panel(scene,[u,.096,.029],[.067,.023],label,true)
  }
+ let title='',active=[],lastText=''
  let yaw=-.14,tilt=.32,drag
  function render(){
    const w=host.clientWidth,h=host.clientHeight
@@ -42,14 +59,53 @@ function laboratory(host){
  host.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.008;tilt=Math.max(.04,Math.min(1.35,drag[3]+(e.clientY-drag[1])*.007));render()}}
  host.onlostpointercapture=()=>drag=null
  new ResizeObserver(render).observe(host)
- return {home(){yaw=-.14;tilt=.32;render()},update(title,active){
-   const c=display.image.getContext('2d')
-   c.fillStyle='#081c2a';c.fillRect(0,0,800,220)
-   c.fillStyle='#8af9db';c.font='bold 46px Arial';c.fillText('DEFIB   /   '+title,32,72)
-   c.font='bold 64px Arial';c.fillStyle='white';c.fillText('5.0 kV',32,169)
-   c.strokeStyle='#ffbc56';c.lineWidth=7;c.beginPath();c.moveTo(360,170);c.lineTo(410,170);c.lineTo(421,87);c.quadraticCurveTo(501,168,752,170);c.stroke()
-   display.needsUpdate=true
-   wires.forEach((w,i)=>w.material.color.set(active.includes(i)?0xe94d22:0x1763ae))
+ function animate({label,removed,pulse,step,part,energy}){
+   const heading=removed?'LOAD ONLY':step===2&&!energy?'Y1 – Y2':title
+   const text=heading+label
+   if(text!==lastText){
+     lastText=text
+     const c=display.image.getContext('2d')
+     c.fillStyle='#081c2a'
+     c.fillRect(0,0,800,220)
+     c.fillStyle='#8af9db'
+     c.font='bold 46px Arial'
+     c.fillText('DEFIB   /   '+heading,32,72)
+     c.font='bold 64px Arial'
+     c.fillStyle='white'
+     c.fillText(label,32,169,440)
+     c.strokeStyle='#ffbc56'
+     c.lineWidth=7
+     c.beginPath()
+     const base=title.endsWith('−')?93:171
+     c.moveTo(500,base)
+     c.lineTo(540,base)
+     c.lineTo(551,264-base)
+     c.quadraticCurveTo(621,base,752,base)
+     c.stroke()
+     display.needsUpdate=true
+   }
+   sockets.visible=!removed
+   wires.forEach((wire,i)=>{
+     const lit=active.includes(i)
+     wire.visible=!removed
+     wire.material.color.set(lit?0xe94d22:0x1763ae)
+     const trail=pulses[i]
+     trail.visible=lit&&pulse>0&&pulse<1
+     wire.material.emissive.setHex(trail.visible?0x823000:0)
+     if(trail.visible){
+       const curve=wire.geometry.parameters.path
+       trail.children.forEach((dot,j)=>{
+         const u=pulse*1.16-j*.021
+         dot.visible=u>=0&&u<=1
+         if(dot.visible)curve.getPointAt(u,dot.position)
+       })
+     }
+   })
    render()
- }}
+ }
+ return {
+   home(){yaw=-.14;tilt=.32;render()},
+   update(next,lines){title=next;active=lines},
+   animate
+ }
 }

@@ -6,8 +6,10 @@ let mode=0,diagram=false,zoom=false,lab,records=[]
 try{lab=laboratory($('scene'))}catch(error){console.warn(error);diagram=true;$('view').disabled=true;$('reset').hidden=true}
 const link=(p,title)=>'<small>'+title+' · FV 第 '+(p-452)+' 页</small>'
 const options=(id,label,items)=>'<label>'+label+'<select id="'+id+'">'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'
+const player=createPlayer()
 const tabs=[...document.querySelectorAll('nav button')]
 tabs.forEach((button,i)=>button.onclick=()=>{
+ player.pause()
  tabs.forEach((b,j)=>b.classList.toggle('on',i===j))
  document.querySelectorAll('main>section').forEach((s,j)=>s.hidden=i!==j)
  window.scrollTo(0,0)
@@ -15,9 +17,9 @@ tabs.forEach((button,i)=>button.onclick=()=>{
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'退出全屏':'全屏演示'
 $('guide').onclick=()=>$('hint').hidden=!$('hint').hidden
-$('view').onclick=()=>{diagram=!diagram;refresh()}
+$('view').onclick=()=>{diagram=!diagram;refresh(true)}
 $('reset').onclick=()=>lab.home()
-$('zoom').onclick=()=>{zoom=!zoom;plot()}
+$('zoom').onclick=()=>{zoom=!zoom;plot();player.draw()}
 function equivalentLoad(){
  return 1/(1/100+1/(400+Number($('shunt').value)))
 }
@@ -46,11 +48,17 @@ function plot(){
    })
    $('wave').firstChild.insertAdjacentHTML('beforeend','<polyline stroke="#d45c17" stroke-width="2.5" stroke-dasharray="6 4" fill="none" points="'+overlay.join(' ')+'"/>')
  }
+ $('wave').firstChild.insertAdjacentHTML('beforeend','<g id="sweep"><path d="M0 10V122" stroke="#274564" stroke-width="1.5" stroke-dasharray="4 3"/><circle r="5" fill="#ffb43f" stroke="#17364b"/></g>')
  $('waveInfo').textContent='绿色基准（仅 100 Ω 负载） · '+(energy?'25 mH / 11 Ω':'500 µH / 假定线圈 5 Ω')+' · 峰值约 '+Math.round(peak)+' V（幅值） · 30–90% 约 '+(energy?'176':'9')+' µs'
  if(energy&&$('shunt').value)$('waveInfo').textContent+='。橙色虚线为接入后。等效负载 R = 100 Ω ∥ (400 Ω + 设备电阻)，E1 = 400 J × R² / [100 Ω × (11 Ω + R)]，用显示值判断。'
  $('zoom').textContent=zoom?'完整波形':'放大前沿'
 }
-function lesson(i){
+const lessonSettings=new Map()
+function lesson(i,continuous=false){
+ if(!continuous)player.stopSeries()
+ const controls=[...$('panel').querySelectorAll('select,input')]
+ if(controls.length)lessonSettings.set(mode,controls.map(el=>[el.id,el.value,el.readOnly]))
+
  mode=i
  $('modes').innerHTML=names.map((n,j)=>'<button class="'+(j===i?'on':'')+'">'+n+'<small>图 '+(9+j)+'　/　'+['共接','逐线施加','能量比'][j]+'</small></button>').join('')
  ;[...$('modes').children].forEach((b,j)=>b.onclick=()=>lesson(j))
@@ -60,7 +68,7 @@ function lesson(i){
  '<div class="pair">'+options('pol','试验极性',['正向 +','反向 −'])+(i?options('lead','施加导联',leads):'')+'</div>'+
  (i===2?'<label>等效设备支路（纯电阻教学模型）<select id="shunt"><option value="">手动填入能量</option><option value="0">0 Ω · 强分流</option><option value="500">500 Ω</option><option value="1000">1 kΩ</option><option value="5000">5 kΩ · 弱分流</option></select></label><div class="pair"><label>接入 E1 / J<input type="number" id="e1" min="0" step="0.1" value="270"></label><label>移除 E2 / J<input type="number" id="e2" min="0.1" step="0.1" value="300"></label></div><p>比较 E1 ≥ 0.90 × E2。两次使用同一试验网络，反极性另做一组。</p>':
  options('pe','保护接地（PE）',['接通','断开'])+options('target','Y1–Y2 观察对象',targets)+'<label>示例峰值（幅值）　<b id="value"></b><input id="peak" type="range" min="0" max="160" value="85"></label>'+options('recover','规定恢复时间后',['尚未核查','基本安全与基本性能均满足','基本安全或基本性能异常']))+
- '<button class="primary" id="run">运行演示并记录</button><div id="result" role="status"></div>'+link(540+i,'图 '+(9+i))+'　'+link(542,'程序与判据')
+ '<button class="primary" id="run">判读并记录</button><div id="result" role="status"></div>'+link(540+i,'图 '+(9+i))+'　'+link(542,'程序与判据')
  $('panel').oninput=refresh
  if(i===2)$('shunt').onchange=()=>{
    const useModel=$('shunt').value!==''
@@ -73,10 +81,14 @@ function lesson(i){
    }
    refresh()
  }
+ for(const [id,value,locked] of lessonSettings.get(mode)||[]){
+   $(id).value=value
+   if(locked!==undefined)$(id).readOnly=locked
+ }
  $('run').onclick=run
  refresh()
 }
-function refresh(){
+function refresh(keepTime=false){
  const a=mode?[$('lead').selectedIndex]:[0,1,2]
  const polarity=$('pol').selectedIndex?'−':'+'
  $('scene').hidden=diagram;$('diagram').hidden=!diagram
@@ -85,12 +97,14 @@ function refresh(){
  if(!diagram)lab.update(['CM','DM','ENERGY'][mode]+'   '+polarity,a)
  $('caption').innerHTML='<b style="color:#bd411c">● 施加　'+a.map(i=>leads[i]).join(' + ')+'</b>'+(mode?'<b style="color:#135899">● 接地　'+leads.filter((_,i)=>!a.includes(i)).join('、')+'</b>':'')+'<i>'+(diagram?'连接逻辑示意':'拖动旋转台架')+'</i>'
  const energy=mode===2
- $('diagram').innerHTML='<svg viewBox="0 0 600 255" fill="#16354a" font-size="16"><rect x="14" y="34" width="166" height="150" rx="12" fill="white"/><text x="33" y="64">'+polarity+'5 kV · 32 µF</text><text x="33" y="96">'+(energy?'25 mH · 11 Ω':'500 µH · ≤10 Ω')+'</text><text x="33" y="135">脉冲源</text><rect x="403" y="22" width="180" height="175" rx="12" fill="white"/><text x="437" y="50">ECG 监护仪</text><path d="M180 75H198V148 M198 75H226 L232 69 L238 81 L244 69 L250 81 L256 75 H305V165" stroke="#bd411c" stroke-width="3"/><text x="219" y="54">'+(energy?'400':'50')+' Ω →</text><text x="183" y="165">100 Ω ↓ 地</text>'+
- leads.map((n,i)=>'<path stroke-width="3" stroke="'+(a.includes(i)?'#bd411c':'#135899')+'" d="M403 '+(75+45*i)+'H'+(a.includes(i)?305:346)+'"/><text x="419" y="'+(81+45*i)+'">'+n+'　'+(a.includes(i)?'施加':'接地')+'</text>'+(a.includes(i)?'':'<text x="324" y="'+(81+45*i)+'">⏚</text>')).join('')+'<text x="20" y="235">'+(energy?'E1 接入设备　→　E2 移除设备　｜　两次均测 100 Ω 上的能量':'观察点 → 测量网络 → Y1–Y2　｜　PE '+$('pe').value+'，外部 FE 移除')+'</text></svg>'
+ $('diagram').innerHTML='<svg viewBox="0 0 600 255" fill="#16354a" font-size="16"><rect x="14" y="34" width="166" height="150" rx="12" fill="white"/><text x="33" y="64">'+polarity+'5 kV · 32 µF</text><text x="33" y="96">'+(energy?'25 mH · 11 Ω':'500 µH · ≤10 Ω')+'</text><text x="33" y="135">脉冲源</text><rect x="403" y="22" width="180" height="175" rx="12" fill="white"/><text x="437" y="50">ECG 监护仪</text><path d="M180 75H198V148" stroke="#bd411c" stroke-width="3"/><g class="device"><path d="M198 75H226 L232 69 L238 81 L244 69 L250 81 L256 75 H305V165" stroke="#bd411c" stroke-width="3"/><text x="219" y="54">'+(energy?'400':'50')+' Ω →</text>'+
+ leads.map((n,i)=>'<path stroke-width="3" stroke="'+(a.includes(i)?'#bd411c':'#135899')+'" d="M403 '+(75+45*i)+'H'+(a.includes(i)?305:346)+'"/><text x="419" y="'+(81+45*i)+'">'+n+'　'+(a.includes(i)?'施加':'接地')+'</text>'+(a.includes(i)?'':'<text x="324" y="'+(81+45*i)+'">⏚</text>')).join('')+'</g><text x="183" y="165">100 Ω ↓ 地</text><text x="20" y="235">'+(energy?'E1 接入设备　→　E2 移除设备　｜　两次均测 100 Ω 上的能量':'观察点 → 测量网络 → Y1–Y2　｜　PE '+$('pe').value+'，外部 FE 移除')+'</text></svg>'
  if(!energy)$('value').textContent=($('peak').value/100).toFixed(2)+' V'
  $('result').className=''
  $('result').textContent=energy?'先预测能量比是否达到 90%。':'先预测 Y1–Y2 是否超过 1 V，再检查恢复情况。'
  plot()
+ if(keepTime===true)player.draw()
+ else player.reset()
 }
 function run(){
  let verdict,reading,ok,extra='—'
