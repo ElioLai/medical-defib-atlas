@@ -229,6 +229,7 @@ def run(browser, fallback=False):
     errors=[]
     external=[]
     tab.on("pageerror",lambda e:errors.append(str(e)))
+    tab.on("console",lambda m:errors.append(m.text[:240]) if m.type=="error" else None)
     tab.on("request",lambda r:external.append(r.url) if r.url.startswith("http") else None)
     tab.goto(source.as_uri())
     try:

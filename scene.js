@@ -18,11 +18,16 @@ function laboratory(host, notifyView, fail, control) {
     root = new T.Group()
   scene.add(root)
   const camera = new T.PerspectiveCamera(23, 1, 0.009, 35)
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  // Reuse the canvas that probed support. A managed or software-only browser may
+  // expose the WebGL types while returning null for all context requests.
+  const canvas = document.createElement('canvas')
+  const options = { antialias: true, alpha: true, powerPreference: 'high-performance' }
+  const context = canvas.getContext('webgl2', options) || canvas.getContext('webgl', options)
+  if (!context) return null
+  const renderer = new T.WebGLRenderer({ canvas, context, ...options })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  const canvas = renderer.domElement
   canvas.tabIndex = 0
   canvas.setAttribute('aria-label', '三维台架。拖动旋转，双指或滚轮缩放，方向键旋转，Home 回全台。点设备可特写。')
   canvas.title = '点箔片、测点、PE 触刀或患者连接可切换工况。拖动旋转，滚轮缩放。'

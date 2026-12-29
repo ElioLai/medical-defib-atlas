@@ -256,6 +256,8 @@ def run(p, fallback):
     b = p.chromium.launch(channel="chrome", args=flags, **settings)
     t = b.new_page(viewport={"width": 1366, "height": 860}, accept_downloads=True)
     t.set_default_timeout(10500)
+    if "--pages" in sys.argv:
+        t.set_default_navigation_timeout(65000)
     errors = []
     t.on("pageerror", lambda e: errors.append(str(e)))
     t.on(
@@ -280,7 +282,9 @@ def run(p, fallback):
             assert t.is_disabled('[data-view="3d"]')
             t.click('[data-preset="2"]')
             assert "图 201.102" in t.inner_text("#fig")
-            print("PASS direct link and WebGL fallback")
+            t.goto(base + "index.html")
+            assert t.is_visible("#diagram svg") and t.is_disabled("#view")
+            print("PASS direct link and WebGL fallback in both lessons")
         else:
             exercise(t)
     finally:
