@@ -262,20 +262,36 @@ function buildGenerator(k) {
     positive.update(key, s)
     signal.update(key, s)
   })
-  // Route the isolated sense pair along free strips on the edge of the board.
-  const sensePaths = [sensePlus, senseZero].map((point, i) => {
-    const y = i ? 0.11 : 0.411
-    return [
-      point,
-      [-0.163, point[1], 0.046],
-      [-0.236, y, 0.029],
-      [-0.358, y, 0.022],
-      [-0.392 - i * 0.014, y + 0.012, 0.021],
-      [-0.392 - i * 0.014, y + 0.069, 0.017],
-      [-0.392 - i * 0.014, 0.63, 0.017],
-      [-0.392 - i * 0.014, 0.71, 0.016]
-    ].map(p => world(deck, p))
-  })
+  // Spread the two sense leads to opposite sides for tracing in the lesson.
+  // Both still start at the separate load terminals, including after removal.
+  const sensePaths = [
+    [
+      sensePlus,
+      [-0.163, sensePlus[1], 0.046],
+      [-0.236, 0.411, 0.029],
+      [-0.358, 0.411, 0.022],
+      [-0.392, 0.423, 0.021],
+      [-0.392, 0.48, 0.017],
+      [-0.392, 0.63, 0.017],
+      [-0.392, 0.71, 0.016]
+    ],
+    [
+      senseZero,
+      [-0.131, 0.106, 0.034],
+      [-0.074, 0.09, 0.023],
+      [-0.019, 0.084, 0.021],
+      [0.016, 0.053, 0.02],
+      [0.071, 0.032, 0.021],
+      [0.27, 0.032, 0.02],
+      [0.365, 0.035, 0.02],
+      [0.418, 0.071, 0.019],
+      [0.432, 0.161, 0.018],
+      [0.434, 0.318, 0.019],
+      [0.432, 0.523, 0.017],
+      [0.415, 0.63, 0.017],
+      [0.387, 0.707, 0.016]
+    ]
+  ].map(path => path.map(p => world(deck, p)))
   return { out: world(deck, out), earth: world(deck, earth), sensePaths }
 }
 

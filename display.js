@@ -37,6 +37,9 @@ function buildReadout(k, detector, source) {
     label(scope, t, [-0.084, 0.314, 0.066], 0.311, 0.038, '#f4fffa', '#1b4351')
   )
   block(scope, [-0.084, 0.312, 0.064], [0.313, 0.044, 0.003], 0x1b4351)
+  // The jacket follows the display socket. This also distinguishes the
+  // isolated low-side sense cable from the green reference track on Fig. 11.
+  const channelColors = [0xb67b21, color.ref, 0x823c88]
   detector.forEach((p, i) => {
     const tip = sockets[i]
     connect(
@@ -53,30 +56,35 @@ function buildReadout(k, detector, source) {
         [tip[0], tip[1], tip[2] + 0.033],
         tip
       ],
-      [0xb67b21, color.ref, 0x823c88][i],
+      channelColors[i],
       0.0044,
       ['Y1', 'R', 'Y2'][i]
     )
   })
-  for (const [i, path] of source.sensePaths.entries()) {
-    const end = sockets[i === 0 ? 0 : 2]
-    connect(
-      energy,
-      [
-        ...path,
-        [0.419 - i * 0.022, 0.493, -0.054 + i * 0.035],
-        [0.557, 0.49 - i * 0.043, -0.128 + i * 0.064],
-        [0.756, 0.481 - i * 0.046, -0.153 + i * 0.057],
-        [end[0] - 0.052, 0.475 - i * 0.054, -0.153 + i * 0.054],
-        [end[0] - 0.011, 0.453 - i * 0.03, -0.187 + i * 0.039],
-        [end[0], end[1], end[2] + 0.034],
-        end
-      ],
-      i ? color.ref : color.measure,
-      0.004,
-      '无感负载两端的隔离采集示意'
-    )
-  }
+  const high = sockets[0],
+    low = sockets[2]
+  const senseTails = [
+    [
+      [0.432, 0.494, -0.047],
+      [0.544, 0.493, -0.126],
+      [0.735, 0.482, -0.155],
+      [high[0] - 0.052, 0.475, -0.159],
+      [high[0] - 0.011, 0.453, -0.187],
+      [high[0], high[1], high[2] + 0.034],
+      high
+    ],
+    [
+      [1.162, 0.483, -0.05],
+      [1.12, 0.485, -0.134],
+      [low[0] + 0.055, 0.469, -0.174],
+      [low[0] + 0.012, 0.45, -0.209],
+      [low[0], low[1], low[2] + 0.034],
+      low
+    ]
+  ]
+  source.sensePaths.forEach((path, i) => {
+    connect(energy, [...path, ...senseTails[i]], channelColors[i * 2], 0.004, '无感负载两端的隔离采集示意')
+  })
   const display = screen(scope, [-0.098, 0.176, 0.107], 0.232, 0.15, 742, drawReadout)
   movable.push(s => {
     signal.visible = mid.visible = legend[0].visible = !s.energy
@@ -95,6 +103,7 @@ function buildReadout(k, detector, source) {
     ].join('/')
     display.update(stamp, s)
   })
+  return sockets
 }
 function drawReadout(ctx, w, h, s) {
   ctx.fillStyle = '#071f2e'

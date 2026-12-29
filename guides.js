@@ -83,7 +83,7 @@ function rigGuides(host, anchors) {
       else if (s.apart.length) add('channel-' + s.apart[0], '另一功能断开', 'right', 0.55, pe)
       else add('feed', '同功能并接', 'right', 0.728, hv)
     }
-    if (key === 'scope') add('scope-port', e ? '跨无感 100 Ω 采集' : 'Zin > 1 MΩ', 'right', 0.84)
+    if (key === 'scope') add('scope-port', e ? '跨无感 100 Ω 采集' : 'Zin > 1 MΩ', 'right', e ? 0.66 : 0.84)
     if (key === 'monitor' && !e) add('ecg', s.key === 'recover' ? '核查基本性能' : '心电监护示例', 'left', 0.8)
     return list
   }

@@ -137,12 +137,17 @@ verbose => {
   // Spatially separate leads can still hide each other in a lesson. Project
   // the busiest configuration through the stock cameras, without zoom/orbit.
   // Only parallel bundles are compared. Unrelated paths may cross in a view.
-  function checkViews(wires) {
+  function checkViews(wires, energy) {
     const at = name => wires.find(w => w.name === name)
     const top = ['foil', 'in', 'out', 'unused', 'temp'].map(at)
     const patient = Defib.leads.map(id => at('患者线 ' + id))
-    const readout = ['Y1', 'R', 'Y2'].map(at)
-    for (const view of ['overview', 'pickup', 'monitor', 'leads', 'top', 'scope']) {
+    const readout = energy
+      ? wires.filter(w => w.name === '无感负载两端的隔离采集示意')
+      : ['Y1', 'R', 'Y2'].map(at)
+    const views = energy
+      ? ['scope', 'source', 'overview', 'top']
+      : ['overview', 'pickup', 'monitor', 'leads', 'top', 'scope']
+    for (const view of views) {
       const [, x, y, z, yaw, pitch, width, height] = rigViews[view]
       for (const aspect of [2, 4 / 3]) {
         const camera = new T.PerspectiveCamera(23, aspect, 0.009, 35)
@@ -164,7 +169,7 @@ verbose => {
           return dots.slice(1).map(({ p, r }, i) => ({ from: dots[i].p, to: p, r: Math.max(r, dots[i].r) }))
         }
         const bundles =
-          view === 'scope' ? [readout] : view === 'overview' ? [top, patient, readout] : [top, patient]
+          energy || view === 'scope' ? [readout] : view === 'overview' ? [top, patient, readout] : [top, patient]
         const point = v()
         for (const bundle of bundles) {
           const paths = bundle.map(project)
@@ -207,7 +212,7 @@ verbose => {
         obstacles.push(shape(node))
       }
     })
-    if (c.fig === 10 && c.shared && c.line === 0 && c.pe) checkViews(wires)
+    if (c.shared && c.line === 0 && (s.energy || (c.fig === 10 && c.pe))) checkViews(wires, s.energy)
     for (const [i, w] of wires.entries()) {
       checkBends(w)
       for (const p of w.points) report(solids, w.name + ' / 桌面', p.y - w.r, p)

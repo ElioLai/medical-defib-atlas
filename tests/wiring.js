@@ -8,7 +8,7 @@
   const bank = buildLeads(k, generator, monitor)
   const earth = buildEarth(k, monitor, bank)
   const detector = buildDetector(k, monitor, earth)
-  buildReadout(k, detector, generator)
+  const inputs = buildReadout(k, detector, generator)
   let count = 0
   const check = (v, msg) => {
     if (!v) throw new Error(msg)
@@ -34,7 +34,10 @@
       check(!named('Y1').length && !named('R').length && !named('Y2').length, 'Detector still connected')
       const sense = named('无感负载两端的隔离采集示意')
       check(sense.length === 2, '100 Ω load missing a sense lead')
-      sense.forEach((wire, i) => closeTo(wire, 0, generator.sensePaths[i][0]))
+      sense.forEach((wire, i) => {
+        closeTo(wire, 0, generator.sensePaths[i][0])
+        closeTo(wire, 1, inputs[i * 2])
+      })
       check(!named('PE 保护导体').length, 'PE test harness still attached')
       if (s.removed) {
         for (const key of ['设备支路', '图 11 设备地', '外部测量引线', '可拔除的设备支路']) {
@@ -58,7 +61,11 @@
             const pin = new THREE.Vector3(...monitor.terminals[key])
             check(terminal(cable, t).distanceTo(pin) > 0.05, 'External FE connected')
           }
-      detector.forEach((p, i) => closeTo(only(['Y1', 'R', 'Y2'][i]), 0, p))
+      detector.forEach((p, i) => {
+        const lead = only(['Y1', 'R', 'Y2'][i])
+        closeTo(lead, 0, p)
+        closeTo(lead, 1, inputs[i])
+      })
       closeTo(only('测量参考 R'), 1, earth.detectorRef)
       const tap = s.selected === 'ecg' ? 'ibp' : s.selected
       const selected = only(tap)
