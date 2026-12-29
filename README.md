@@ -1,6 +1,10 @@
 # Defib Atlas · 防除颤试验原理
 
-面向医用电气设备培训的中文互动台架。打开 [index.html](index.html)，选择图 9、10 或 11，点击 **播放**。也可以下载仓库 ZIP、解压后双击该文件。推荐使用支持 WebGL 的 Chrome 或 Edge。脚本、样式和 Three.js 随仓库提供，演示不依赖联网或安装服务。
+**[打开防除颤互动培训](https://eliolai.github.io/medical-defib-atlas/)** · 无需登录或安装软件
+
+选择图 9、10 或 11，点击 **播放**。选择 **三项连播** 即可依次观看三个试验。要查看监护仪上方的线束，选择 **贴箔与选点**，拖动画面旋转台架。
+
+离线使用时，先[下载项目 ZIP](https://github.com/ElioLai/medical-defib-atlas/archive/refs/heads/main.zip)，解压后双击 `index.html`。脚本、样式和 Three.js 均随仓库提供。推荐使用支持 WebGL 的 Chrome 或 Edge。
 
 ## 课堂演示
 
