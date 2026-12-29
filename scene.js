@@ -11,7 +11,34 @@ function laboratory(host){
  scene.add(assets.table({center:[0,-.023,0],size:[1.56,.046,.73],legSize:[.06,.7,.06],legY:-.396,legX:[-.69,.69],legZ:[-.3,.3],wood:'wood'}))
  const monitor=assets.housing('display',[.49,.36,.18],[.34,.2,-.065])
  scene.add(monitor,assets.screen([.37,.237],[.325,.218,.027]))
- block(scene,[.34,.016,-.065],[.42,.032,.21],k.ink,.008)
+ // Thin foil lies on the bench directly under the EUT, not under the pulse source.
+ const foilFinish=new T.MeshStandardMaterial({color:0xb1bed0,metalness:.28,roughness:.46})
+ block(scene,[.34,.0005,-.035],[.615,.001,.39],foilFinish,0,'底部金属箔')
+ block(scene,[.34,.017,-.065],[.42,.032,.21],k.ink,.008)
+ const probe=new T.Group()
+ scene.add(probe)
+ const edge=block(scene,[.34,.0013,.156],[.615,.0006,.008],0x067978)
+ const pickup=route(probe,[[.609,.006,.124],[.68,.026,.15],[.697,.008,.207],[.652,.026,.235]],.004,0x006762)
+ block(probe,[.609,.007,.124],[.043,.011,.025],k.gold,.002)
+ // Label denotes the circuit destination, not a separate physical instrument.
+ const legend=texture(512,128)
+ const tag=panel(probe,[.612,.038,.24],[.205,.052],legend,true)
+ tag.rotation.x=-.49
+ let foilSelected=false
+ function setFoil(selected,earth){
+   foilSelected=selected
+   const ctx=legend.image.getContext('2d')
+   const color=earth?'#226041':'#056064'
+   edge.material.color.set(selected||earth?color:'#8192a7')
+   pickup.material.color.set(color)
+   ctx.fillStyle=color
+   ctx.fillRect(0,0,512,128)
+   ctx.fillStyle='white'
+   ctx.textAlign='center'
+   ctx.font='bold 64px "Microsoft YaHei",sans-serif'
+   ctx.fillText(earth?'金属箔 → 地':'箔 → 测量网络',256,88,480)
+   legend.needsUpdate=true
+ }
  block(scene,[-.34,.15,-.08],[.53,.286,.29],k.white,.018)
  block(scene,[-.34,.15,.065],[.5,.254,.012],k.ink,.005)
  for(const x of [-.34,.34])contact(scene,[x,.002,-.055],.68,.42,.76)
@@ -84,6 +111,8 @@ function laboratory(host){
      c.stroke()
      display.needsUpdate=true
    }
+   probe.visible=!removed&&(foilSelected||energy)
+   foilFinish.emissive.setHex(foilSelected&&step===2?0x005453:0)
    sockets.visible=!removed
    wires.forEach((wire,i)=>{
      const lit=active.includes(i)
@@ -105,7 +134,11 @@ function laboratory(host){
  }
  return {
    home(){yaw=-.14;tilt=.32;render()},
-   update(next,lines){title=next;active=lines},
+   update(next,lines,selected,earth){
+     title=next
+     active=lines
+     setFoil(selected,earth)
+   },
    animate
  }
 }

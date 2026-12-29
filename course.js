@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id)
 const names=['共模试验','差模试验','能量减少'], leads=['RA','LA','LL']
-const targets=['未保护接地的外壳及已接导联连接器','信号输入／输出端口','底部金属箔','其他应用部分的患者连接','未用或断开的连接']
+const targets=['底部金属箔','非导电外壳接触箔','未保护接地的外壳及已接导联连接器','信号输入／输出端口','其他应用部分的患者连接','未用或断开的连接']
 const hints=['先问哪些连接应并在一起，再切换极性。将读数从 1.00 调到 1.01 V，比较结论。','轮换 RA、LA、LL，观察其余两线。再把恢复检查设为异常，讨论峰值合格能否结束。','先输入 270 和 300 J，再把 E1 降为 269.9 J。请学员解释为什么不能用 400 J 作分母。']
 let mode=0,diagram=false,zoom=false,lab,records=[]
 try{lab=laboratory($('scene'))}catch(error){console.warn(error);diagram=true;$('view').disabled=true;$('reset').hidden=true}
@@ -94,11 +94,13 @@ function refresh(keepTime=false){
  $('scene').hidden=diagram;$('diagram').hidden=!diagram
  $('view').textContent=diagram?'三维台架':'原理图'
  $('reset').disabled=diagram
- if(!diagram)lab.update(['CM','DM','ENERGY'][mode]+'   '+polarity,a)
+ const bottom=mode!==2&&$('target').value==='底部金属箔'
+ if(!diagram)lab.update(['CM','DM','ENERGY'][mode]+'   '+polarity,a,bottom,mode===2)
+ $('foilNote').textContent=mode===2?'接入设备时，底部金属箔等规定部位接地。':bottom?'监护仪放在金属箔上，箔面积至少等于设备底面积。当前测量底部箔。':'底部金属箔保留在监护仪下。当前选测：'+$('target').value
  $('caption').innerHTML='<b style="color:#bd411c">● 施加　'+a.map(i=>leads[i]).join(' + ')+'</b>'+(mode?'<b style="color:#135899">● 接地　'+leads.filter((_,i)=>!a.includes(i)).join('、')+'</b>':'')+'<i>'+(diagram?'连接逻辑示意':'拖动旋转台架')+'</i>'
  const energy=mode===2
  $('diagram').innerHTML='<svg viewBox="0 0 600 255" fill="#16354a" font-size="16"><rect x="14" y="34" width="166" height="150" rx="12" fill="white"/><text x="33" y="64">'+polarity+'5 kV · 32 µF</text><text x="33" y="96">'+(energy?'25 mH · 11 Ω':'500 µH · ≤10 Ω')+'</text><text x="33" y="135">脉冲源</text><rect x="403" y="22" width="180" height="175" rx="12" fill="white"/><text x="437" y="50">ECG 监护仪</text><path d="M180 75H198V148" stroke="#bd411c" stroke-width="3"/><g class="device"><path d="M198 75H226 L232 69 L238 81 L244 69 L250 81 L256 75 H305V165" stroke="#bd411c" stroke-width="3"/><text x="219" y="54">'+(energy?'400':'50')+' Ω →</text>'+
- leads.map((n,i)=>'<path stroke-width="3" stroke="'+(a.includes(i)?'#bd411c':'#135899')+'" d="M403 '+(75+45*i)+'H'+(a.includes(i)?305:346)+'"/><text x="419" y="'+(81+45*i)+'">'+n+'　'+(a.includes(i)?'施加':'接地')+'</text>'+(a.includes(i)?'':'<text x="324" y="'+(81+45*i)+'">⏚</text>')).join('')+'</g><text x="183" y="165">100 Ω ↓ 地</text><text x="20" y="235">'+(energy?'E1 接入设备　→　E2 移除设备　｜　两次均测 100 Ω 上的能量':'观察点 → 测量网络 → Y1–Y2　｜　PE '+$('pe').value+'，外部 FE 移除')+'</text></svg>'
+ leads.map((n,i)=>'<path stroke-width="3" stroke="'+(a.includes(i)?'#bd411c':'#135899')+'" d="M403 '+(75+45*i)+'H'+(a.includes(i)?305:346)+'"/><text x="419" y="'+(81+45*i)+'">'+n+'　'+(a.includes(i)?'施加':'接地')+'</text>'+(a.includes(i)?'':'<text x="324" y="'+(81+45*i)+'">⏚</text>')).join('')+'</g><text x="183" y="165">100 Ω ↓ 地</text><g class="device"><path d="M395 200H591" stroke="#067978" stroke-width="5"/><text x="492" y="222" text-anchor="middle" font-size="14" fill="#056064">'+(energy?'底部箔 → 地':bottom?'底部箔 → 测量网络':'底部箔 · 未选测')+'</text></g><text x="20" y="248">'+(energy?'E1 接入设备　→　E2 移除设备　｜　两次均测 100 Ω 上的能量':'观察点 → 测量网络 → Y1–Y2　｜　PE '+$('pe').value+'，外部 FE 移除')+'</text></svg>'
  if(!energy)$('value').textContent=($('peak').value/100).toFixed(2)+' V'
  $('result').className=''
  $('result').textContent=energy?'先预测能量比是否达到 90%。':'先预测 Y1–Y2 是否超过 1 V，再检查恢复情况。'
@@ -144,9 +146,11 @@ const refs=[
  [538,'6.2 / 8.5.5.1　先确定范围','防除颤分类适用于整个应用部分。BF、CF 本身不能证明具备防除颤能力。先查预期用途及应用部分划分，再逐个评估。'],
  [513,'7.2.10　标识与附件','查对应标识 5841、5334、5336（B、BF、CF）。若保护部分依靠患者电缆，相关插口附近需有 W001 警告，说明书需解释正确选线的重要性。见下页。'],
  [539,'8.5.5.1 a)　危险能量','外壳和已接导联连接器、信号端口、面积不小于底面的金属箔、其他应用部分及未用连接均需考虑。完全身体佩戴设备豁免此项，不能据此省略所有其他检查。已脱离设备的连接导线及其连接器另见注 1。'],
+ [539,'8.5.5.1 a)　金属箔铺在哪里？','被测设备放在试验用金属箔上，箔面积至少等于设备底面积。这里从下到上依次为桌面、金属箔、监护仪。图 9、10 的底部箔和贴在非导电外壳上的箔是不同观察点。未保护接地的规定部位逐一接入测量网络。'],
+ [542,'8.5.5.2 a)　为什么图 11 没画底部箔？','图 11 简化了设备。接入设备测 E1 时，正文要求 8.5.5.1 a) 所列部位接地，包含底部金属箔。测 E2 时将设备从试验电路移除。两次都测 100 Ω 负载获得的能量。'],
  [540,'图 9　共模','同一功能的患者连接并接，排除已保护接地或功能接地的连接。多功能时一次测一个功能，断开其他功能。观察隔离屏障及跨屏障耦合。'],
  [541,'图 10　差模','逐个患者连接施加，其余同一应用部分的连接接地。单连接不做此差模。预期完全在体内、彼此紧邻且可认为除颤时等电位的多连接也不做此项。'],
- [542,'8.5.5.1　条件与恢复','按说明书接网运行。除永久安装设备外，保护接地导体接通和断开分别试验（如适用），移除外部功能接地。绝缘表面覆金属箔或适用时浸 0.9% 盐水。未保护接地的观察点逐一测量，反极性重复。Y1–Y2 峰值不超过 1 V。随附文件规定的恢复时间后检查相关要求、基本安全及基本性能。'],
+ [542,'8.5.5.1　条件与恢复','按说明书接网运行。除永久安装设备外，保护接地导体接通和断开分别试验（如适用），移除外部功能接地。应用部分的绝缘表面覆金属箔或适用时浸 0.9% 盐水。未保护接地的观察点逐一测量，反极性重复。Y1–Y2 峰值不超过 1 V。随附文件规定的恢复时间后检查相关要求、基本安全及基本性能。'],
  [543,'8.5.5.2　图 11 能量减少','采用说明书推荐附件，逐个应用部分或连接试验，其余同一应用部分连接接地，8.5.5.1 a) 所列部位接地。完全在体内且紧邻的多个连接视为一个。先接设备测 E1，再移除测 E2，均取无感 100 Ω 上的能量。每个极性独立验证 E1 ≥ 90% E2。'],
  [573,'8.9.1.15　绝缘距离','为满足 8.5.5.1 所需的爬电距离和电气间隙均至少 4 mm。仍要核对其他绝缘要求。8.5.4 确定工作电压时不计可能的除颤电压。'],
  [713,'附录 A　为什么检查未用接口？','联想监护仪只接 ECG，操作者同时接触未用 IBP 接口的情形。翻到下一页阅读风险解释。授课时区分附录解释和正文要求。'],

@@ -57,6 +57,7 @@ function createPlayer(){
    $('explain').textContent=describe(step)
    $('caption').hidden=removed
    $('detached').hidden=!removed
+   $('foilNote').hidden=removed
    const cursor=$('sweep')
    cursor.style.display=sweep?'':'none'
    if(sweep){

@@ -6,7 +6,7 @@
 <div class="layout">
 <aside><small>实验项目</small><div id="modes"></div><hr><b>案例设备</b><p>Ⅰ 类网电源监护仪，非永久安装。ECG 为防除颤应用部分，含 RA、LA、LL 三个患者连接。</p><button id="guide">讲师提示</button><p id="hint" hidden></p></aside>
 <article><div class="stage"><div class="bar"><b id="figure"></b><div><button id="view">原理图</button> <button id="reset">复位视角</button></div></div><div id="scene"></div><div id="diagram" hidden></div><div id="caption"></div><div hidden id="detached">设备支路已移除　·　仅保留 100 Ω 负载</div>
-<div class="player">
+<div id="foilNote" style="font-size:13px;color:#075c5c;padding:0 18px 10px"></div><div class="player">
 <div class="transport"><button id="all" title="从共模开始依次播放三项">三项连播</button><button id="play">▶ 播放</button><button id="rewind" aria-label="回到开头">↺</button><input id="seek" type="range" aria-label="动画时间轴" min="0" max="18" step=".01" value="0"><span id="timer"></span><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
 <div id="steps"></div><div id="explain"></div>
 <div id="meter" hidden><div>E1 <span><i id="bar1"></i></span><b id="joule1"></b></div><div>E2 <span><i id="bar2"></i></span><b id="joule2"></b></div></div>
