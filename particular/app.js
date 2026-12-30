@@ -292,7 +292,7 @@ function syncChart() {
         })
         .join('') +
       '<p>刻线表示 90%。这里用模拟的 J 值练习判读。按每个适用连接、每种极性分别比较。</p>' +
-      '<a class="back" href="../index.html?fig=11&amp;method=' + s.method + '#playback" target="_blank" rel="noopener">在通标台架查看' +
+      '<a class="back" href="' + generalLesson(s.method) + '" target="_blank" rel="noopener">在通标台架查看' +
       (s.method === 'integrated' ? '集成工装读数' : '示波器积分回放') + ' ↗</a></article>'
   } else {
     el.innerHTML =
@@ -669,6 +669,9 @@ $('#webgl canvas')?.addEventListener('webglcontextlost', e => {
   view = 'logic'
   if (isBench(s.key)) renderPlayer()
 })
-const startRecords = location.hash === '#records'
-fromHash()
-if (startRecords) openRecords(s)
+if (window.DefibPortable) window.DefibPortable.connectSpecial()
+else {
+  const startRecords = location.hash === '#records'
+  fromHash()
+  if (startRecords) openRecords(s)
+}

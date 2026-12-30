@@ -1,4 +1,4 @@
-// Synthetic teaching records only. No network, local storage or clinical data.
+// Synthetic teaching records only. Only the portable edition saves local drafts.
 const forms = {
   peak: [
     '8.5.5.1 a）',
@@ -347,7 +347,9 @@ function renderRecords() {
     rule +
     extra +
     '</p><div id="record-result" role="status"></div>' +
-    '<div class="record-footer"><span>模拟练习 · 请勿输入个人或客户信息。只保存在本页，刷新即清空。</span><button class="solid" data-record="export">导出本表 CSV</button></div>'
+    '<div class="record-footer"><span>模拟练习 · 请勿输入个人或客户信息。' +
+    (globalThis.DefibPortable ? '<span data-portable-status>本机保存练习，分享副本不含进度。</span>' : '只保存在本页，刷新即清空。') +
+    '</span><button class="solid" data-record="export">导出本表 CSV</button></div>'
   openSheet('原始记录练习', body, 'records')
   checkRecord()
 }

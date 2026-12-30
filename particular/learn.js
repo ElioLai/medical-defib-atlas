@@ -179,7 +179,7 @@ function otherLessons(s) {
     result +=
       '<div class="related">' +
       (multi ? jump('249', '查看整机与模块') : '') +
-      link('../index.html', '打开通标台架', 'ref') +
+      link(generalLesson(), '打开通标台架', 'ref') +
       '</div>'
   }
   return (

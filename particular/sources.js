@@ -1,6 +1,10 @@
 // The catalogue identifies editions. Only locally reviewed text supplies exercise rules.
 const $ = s => document.querySelector(s)
 const $$ = s => [...document.querySelectorAll(s)]
+function generalLesson(method) {
+  if (globalThis.DefibPortable) return method ? '#11-' + method : '#general'
+  return '../index.html' + (method ? '?fig=11&amp;method=' + method + '#playback' : '')
+}
 const link = (href, label, cls = '') =>
   '<a target="_blank" rel="noopener noreferrer" class="' + cls + '" href="' + href + '">' + label + ' ↗</a>'
 const subjects = ['227', '225', '234', '249', '247', '230', '261']

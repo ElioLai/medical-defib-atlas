@@ -50,7 +50,7 @@ def check_app(tab):
     check_text("#sampleReadings","0.85 V")
     assert tab.locator("#target option").count() == 8
     click("#labels")
-    tab.wait_for_function("getComputedStyle(document.querySelector('.guides')).display==='none'")
+    expect(tab.locator(".guides")).to_have_css("display", "none")
     click("#labels")
     def pick(label):
         guide = tab.locator(".guides g").filter(has_text=label).first.locator("circle")
@@ -67,15 +67,15 @@ def check_app(tab):
     assert tab.input_value("#pe")=="0"
     option("pe",1)
     camera("network")
-    tab.wait_for_function("document.querySelector('.guides').textContent.includes('R1')")
+    expect(tab.locator(".guides")).to_contain_text("R1")
     click("#plus")
     click("#reset")
     if tab.is_visible("#full"):
         click("#full")
-        tab.wait_for_function("document.fullscreenElement!==null")
+        tab.wait_for_selector("#workbench:fullscreen", state="attached")
         assert tab.is_visible("#modes")
         click("#exitFull")
-        tab.wait_for_function("document.fullscreenElement===null")
+        tab.wait_for_selector(":fullscreen", state="detached")
         assert tab.is_visible("#modes")
 
     option("pe", 0)
@@ -126,7 +126,7 @@ def check_app(tab):
     check_text("#explain","音频暂停")
     tab.select_option("#rate","4")
     click("#alarmOptions button:nth-of-type(3)")
-    tab.wait_for_function("document.querySelector('#play').getAttribute('aria-pressed')==='false'")
+    tab.wait_for_selector('#play[aria-pressed="false"]')
     check_text("#explain","复位")
     click("#batch summary")
     expect(tab.locator("#conditions tbody tr")).to_have_count(42)
@@ -192,7 +192,7 @@ def check_app(tab):
     assert tab.is_visible("#activeFill")
     assert tab.get_attribute('#playback [data-shot="2"]','aria-pressed')=='true'
     click("#replayCapture")
-    tab.wait_for_function("document.getElementById('play').getAttribute('aria-pressed')==='false'")
+    tab.wait_for_selector('#play[aria-pressed="false"]')
     check_text("#recordState","捕获完成")
     check_text("#sampleReadings","360.36 J")
     click("#view")
@@ -230,7 +230,7 @@ def check_app(tab):
     option("rate", 4)
     click("#replayCapture")
     check_text("#steps .current", "机内再充")
-    tab.wait_for_function("document.getElementById('play').getAttribute('aria-pressed')==='false'")
+    tab.wait_for_selector('#play[aria-pressed="false"]')
     check_text("#recordState", "能量保持")
     check_text("#joule2", "360.36 J")
     option("rate", 1)

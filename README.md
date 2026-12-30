@@ -1,6 +1,6 @@
 # Defib Atlas · 防除颤试验原理
 
-**[打开防除颤互动培训](https://eliolai.github.io/medical-defib-atlas/)** · 无需登录或安装软件
+**[打开防除颤互动培训](https://eliolai.github.io/medical-defib-atlas/)** · **[下载离线版](https://github.com/ElioLai/medical-defib-atlas/releases/latest)** · 无需登录
 
 选择图 9、10 或 11，点击 **播放**。选择 **三项连播** 即可依次观看三个试验。要查看监护仪上方的线束，选择 **贴箔与选点**，拖动画面旋转台架。
 
@@ -16,7 +16,21 @@
 
 高压采集只作原理演示。普通示波器探头和地夹不得直连高压端。实际试验须依据受控方法核实适用的仪器配置、量程、保护措施与校准范围。
 
-离线使用时，先[下载项目 ZIP](https://github.com/ElioLai/medical-defib-atlas/archive/refs/heads/main.zip)，解压后双击 `index.html`。脚本、样式和 Three.js 均随仓库提供。推荐使用支持 WebGL 的 Chrome 或 Edge。
+## 离线分发
+
+从下表任选一个文件下载即可。首次打开即可断网学习，无需登录、开发环境或本地服务器。各版本包含相同的通标台架、七类专标和模拟记录。只有主动打开外部资料链接才需要网络。
+
+| 下载最新版 | 使用方式 |
+| --- | --- |
+| [Windows 免安装版 · EXE](https://github.com/ElioLai/medical-defib-atlas/releases/latest/download/Defib-Atlas.exe) | Windows 双击打开独立窗口。依赖可用的 .NET Framework 和 Edge WebView2 运行时。缺少 WebView2 时，可按提示在浏览器中打开内置网页。 |
+| [单文件网页 · HTML](https://github.com/ElioLai/medical-defib-atlas/releases/latest/download/Defib-Atlas.html) | 用 Edge、Chrome 等现代浏览器直接打开。三维显示不可用时提供接线示意。 |
+| [微信及邮件分享包 · ZIP](https://github.com/ElioLai/medical-defib-atlas/releases/latest/download/Defib-Atlas-HTML.zip) | 解压得到同一份 HTML 和中英文使用说明。建议保存到本机后用外部浏览器打开。 |
+
+两个课程页面的 **离线版** 入口均可查看版本、更新说明和许可，另存干净的单文件网页，或清除本机进度。另存副本直接取原始课件。请勿使用浏览器的“网页，全部”功能代替课程分享。
+
+离线版会在本机保存学习位置、工况设置、答题进度、模拟记录与备注。EXE 按当前 Windows 用户保存，HTML 按浏览器配置和文件路径保存。更换电脑、浏览器、文件路径或清理浏览数据后可能无法恢复。更换版本前请导出重要练习，关闭程序后在原位置替换文件。CSV 包含填写内容，请与课程分开保管。使用公用电脑后请清除进度。
+
+项目维护者在 Windows 下双击 `一键打包.cmd` 即可重建上述三个文件。详细步骤见[离线构建与验收](tools/README.md)。仓库不跟踪分发文件和 SDK 缓存。只下载源码时也可保留完整目录，双击 `index.html` 运行原网页。
 
 ## 监护仪专标与原始记录
 
@@ -26,7 +40,7 @@
 - [原始记录练习](https://eliolai.github.io/medical-defib-atlas/particular/index.html#records)可填写危险电能、恢复时间和能量减少三张表。在心电或有创压演练中打开记录页，可将适用的模拟值带入当前表单。测点、极性、文件声明与模拟读数分别保留，支持 mV / V 与 J / mJ 换算及当前表 CSV 下载。示例是虚构的教学数据，不可用作检测记录。请勿输入患者或客户信息。
 - 练习按现行 GB／YY 条文编写。选择「版本与依据」查看国际标准目录、修订件和可对照的印刷页码。仅有目录信息的国际版不参与数值判断。适用版本需按目标市场、预期用途及注册要求另行确认。
 
-本页和专标页面都能通过解压后的仓库目录使用。新版不需要安装依赖或打包。三维页面展示教学仪表，接线逻辑突出主要连接关系。详细电路与规格以受控标准图为准。公开网页不收集填写内容，关闭或刷新页面会清除记录。
+本页和专标页面都能通过解压后的仓库目录使用。三维页面展示教学仪表，接线逻辑突出主要连接关系。详细电路与规格以受控标准图为准。公开网页和直接打开源码目录的原网页不持久保存填写内容，关闭或刷新页面会清除记录。
 
 ## 课堂演示
 
@@ -59,6 +73,7 @@
 
 第三方资产保留原许可。
 
-- [Medical Alarm Atlas](https://github.com/ElioLai/medical-alarm-atlas) 的模型工具、仪表面板与基础样式见 [许可](Alarm-Atlas.LICENSE.txt)。
+- [Medical Alarm Atlas](https://github.com/ElioLai/medical-alarm-atlas) 的模型工具、仪表面板、基础样式、便携程序与验证脚本见 [许可](Alarm-Atlas.LICENSE.txt)。
+- Windows 程序所用 WebView2 SDK 的许可和声明可在 **离线版 → 许可与第三方声明** 中查阅。
 - [Medical EMC Atlas](https://github.com/ElioLai/medical-emc-atlas/tree/949a87e29259a1c9e5bf2ca5e97e0b5057fcabd5) 的实验室资产见 [MIT 许可](vendor/emc-atlas.LICENSE.txt)。
 - Three.js 见 [MIT 许可](vendor/three.LICENSE.txt)。

@@ -29,7 +29,7 @@ with sync_playwright() as p:
       window.readTour = () => Array.from(log)
     }""")
     tab.click("#all")
-    tab.wait_for_function("document.querySelector('#all').getAttribute('aria-pressed')==='false'", timeout=120000)
+    tab.wait_for_selector('#all[aria-pressed="false"]', timeout=120000)
     states = tab.evaluate("window.readTour()")
     print("Transitions observed", len(states))
     for fig in (9, 10, 11):
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     print("PASS – three animated circuits, two polarities each, no automatic measurements")
     tab.click("#methods [data-method=integrated]")
     tab.click("#play")
-    tab.wait_for_function("document.querySelector('#play').getAttribute('aria-pressed')==='false'", timeout=90000)
+    tab.wait_for_selector('#play[aria-pressed="false"]', timeout=90000)
     states = tab.evaluate("window.readTour()")
     for polarity in ("正极性", "负极性"):
         rows = [r for r in states if "图 11" in r and polarity in r]

@@ -210,9 +210,11 @@ const quiz = [
     542
   ]
 ]
-function start() {
+const practiceAnswers = []
+function start(previous = []) {
   let done = 0,
     right = 0
+  practiceAnswers.length = 0
   $('score').textContent = '共 ' + quiz.length + ' 题，选择后查看依据。'
   $('questions').innerHTML = ''
   quiz.forEach(([q, answers, key, why, p], i) => {
@@ -224,6 +226,7 @@ function start() {
     buttons.forEach(
       (b, j) =>
         (b.onclick = () => {
+          practiceAnswers[i] = j
           buttons.forEach(x => (x.disabled = true))
           buttons[key].className = 'on'
           if (j === key) right++
@@ -233,6 +236,7 @@ function start() {
         })
     )
     $('questions').append(box)
+    if (Number.isInteger(previous[i])) buttons[previous[i]]?.click()
   })
 }
 $('retry').onclick = () => {
@@ -328,4 +332,5 @@ function installGallery() {
 }
 explainWaveform()
 installGallery()
-start()
+start(window.DefibPortable?.read('quiz') || [])
+window.DefibPortable?.register('quiz', () => practiceAnswers)

@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id)
-const localDocs = window.localDocs || {}
+const localDocs = window.DefibPortable ? {} : window.localDocs || {}
 const link = (p, title) =>
   localDocs.pdf
     ? '<a target="_blank" rel="noopener" href="' +
@@ -21,9 +21,13 @@ function mountLab() {
     '先选择 LA，再沿蓝线寻找其余导联的参考地。切换共用 ECG / IBP 案例，核对同一应用部分的连接范围。',
     '在「读数回放」对比电压峰值时的部分积分和完整脉冲。再切到集成工装，比较同一组 E₁ 与 E₂。两种方式都测无感 100 Ω 负载上的能量。'
   ]
-  const query = new URLSearchParams(location.search)
-  const start = saved.find(test => String(test.fig) === query.get('fig')) || saved[0]
+  const portable = window.DefibPortable
+  const resume = portable?.prepareLab(saved)
+  const query = portable?.query || new URLSearchParams(location.search)
+  const start = saved.find(test => String(test.fig) === query.get('fig')) ||
+    saved.find(test => test.fig === resume?.fig) || saved[0]
   if (start.fig === 11 && query.get('method') === 'integrated') start.method = 'integrated'
+  if (start.fig === 11 && query.get('method') === 'scope') start.method = 'scope'
   let c = start,
     current,
     rig,
@@ -876,6 +880,14 @@ function mountLab() {
   }
   alarmIndex(localDocs.alarmCN, 'alarmCN', '中文对读 · YY 9706.108-2021', [10, 11, 16, 20, 22])
   restart()
+  portable?.connectLab({
+    resume, saved, visited, records, checks, player, camera, navigate,
+    snapshot: () => ({ fig: c.fig, time: player.at(), diagram, view }),
+    refresh: () => {
+      showGroups()
+      player.draw(true)
+    }
+  })
   logRows()
 }
 mountLab()
